@@ -3,16 +3,18 @@
   "id": "fakebeingabaritone",
   "version": "${version}",
   "name": "Fake Being a Baritone Bot AI",
-  "description": "Routes manual eight-direction movement through Baritone pathfinding.",
+  "description": "A Fabric client mod with Baritone pathfinding bundled inside.",
   "authors": ["Halefer0"],
   "license": "MIT",
   "environment": "client",
   "entrypoints": { "client": ["dev.halefer.fakebaritone.FakeBaritoneClient"] },
+  "jars": [
+    { "file": "META-INF/jars/baritone-standalone-fabric-1.10.5.jar" }
+  ],
   "depends": {
     "fabricloader": ">=0.15.0",
     "minecraft": "1.20.1",
     "java": ">=17",
-    "fabric-api": "*",
-    "baritone": ">=1.10.5"
+    "fabric-api": "*"
   }
 }

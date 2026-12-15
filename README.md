@@ -5,8 +5,10 @@ Fabric client mod for Minecraft Java 1.20.1. Baritone Fabric and Shoulder Surfin
 ## Controls and behavior
 - Entering Shoulder Surfing's shoulder-surfing perspective activates Baritone steering; leaving it disables steering.
 - WASD maps to eight directions relative to the Shoulder Surfing camera.
-- In coupled-camera mode, the direction basis is held stable for the current key combination so Baritone's own body rotation cannot feed back into the camera-relative input and bend a left/right path diagonally toward forward.
-- When the camera is decoupled, its live yaw is used, since Baritone's body rotation does not rotate that camera.
+- Lateral input follows Minecraft's native sign convention: LEFT is positive sideways input and RIGHT is negative.
+- In coupled-camera mode, the direction basis is held stable for the current key combination so Baritone's body rotation cannot feed back into the camera-relative input.
+- When the camera is decoupled, its live yaw is used because Baritone's body rotation does not rotate that camera.
+- Steering goals are extended along a fixed world-space line using projected progress from the original direction anchor. Small path deviations and block-coordinate rounding therefore do not accumulate into a different direction.
 - The bundled BTP-style input mixin is retained: in coupled mode, and when not looking-following a crosshair target, it normalizes Shoulder Surfing movement input to forward while Baritone handles the path.
 - Baritone controls body rotation to follow its path. Its native look controller remains enabled for mining, placing and combat, and returns to path rotation afterward.
 - Looking at a living entity while moving forward makes Baritone follow it using a normal Baritone path.

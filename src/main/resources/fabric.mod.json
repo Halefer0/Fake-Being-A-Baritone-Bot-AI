@@ -3,12 +3,11 @@
   "id": "fakebeingabaritone",
   "version": "${version}",
   "name": "Fake Being a Baritone Bot AI",
-  "description": "A Fabric client mod bundling Shoulder Surfing Reloaded with the supplied custom BTP-style input behavior and Baritone steering.",
+  "description": "A Fabric client mod bundling Baritone and Shoulder Surfing Reloaded with camera-relative Baritone steering.",
   "authors": ["Halefer0"],
   "license": "MIT",
   "environment": "client",
   "entrypoints": { "client": ["dev.halefer.fakebaritone.FakeBaritoneClient"] },
-  "mixins": ["fakebeingabaritone.mixins.json"],
   "jars": [
     { "file": "META-INF/jars/baritone-api-fabric-1.10.5.jar" }
   ],

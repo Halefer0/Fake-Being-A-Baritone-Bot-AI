@@ -15,7 +15,7 @@ Baritone Fabric 1.20.1 v1.10.5 is bundled inside the output JAR. Do not install 
 - Baritone's normal commands and pathfinding features are supplied by the embedded Baritone mod.
 
 ## Build
-GitHub Actions downloads the official Baritone API artifact for compilation and the official standalone Fabric artifact for embedding. The workflow verifies both SHA-256 checksums and checks that the nested Baritone JAR is present in the final distributable.
+GitHub Actions downloads the official Baritone API artifact for compilation and the official API Fabric mod artifact for embedding. The workflow verifies both SHA-256 checksums and checks that the nested Baritone JAR is present in the final distributable.
 
 ## Scope
 The embedded Baritone engine is the upstream Fabric build for Minecraft 1.20/1.20.1. The custom WASD steering layer in this repository is separate code and still requires in-game functional testing; a successful build alone does not prove that all movement interactions behave correctly.

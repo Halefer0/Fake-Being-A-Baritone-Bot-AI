@@ -41,16 +41,18 @@ jobs:
           grep -q 'HEARTBEAT' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
           grep -q 'fakebeingabaritone.mixins.json' src/main/resources/fabric.mod.json
           grep -q 'baritone.utils.PlayerMovementInput' src/main/java/dev/halefer/fakebaritone/mixin/ShoulderSurfingBaritoneInputMixin.java
-      - name: Build
-        run: gradle build
+      - name: Build clean release
+        run: gradle clean build
       - name: Verify embedded mods and input compatibility mixins
         run: |
           set -euxo pipefail
-          JAR=$(find build/libs -maxdepth 1 -name '*.jar' ! -name '*-sources.jar' | head -n 1)
+          JAR=$(find build/libs -maxdepth 1 -name 'fake-being-a-baritone-bot-ai-1.2.5.jar' -print -quit)
+          test -n "$JAR"
           python - "$JAR" <<'PY'
           import io, json, sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as outer:
               meta = json.loads(outer.read("fabric.mod.json"))
+              assert meta["version"] == "1.2.5", meta.get("version")
               assert "fakebeingabaritone.mixins.json" in meta["mixins"]
               cfg = json.loads(outer.read("fakebeingabaritone.mixins.json"))
               expected = {"KeyboardInputLockMixin", "ShoulderSurfingBaritoneInputMixin", "ShoulderSurfingRotationGuardMixin", "ShoulderSurfingCameraRotationGuardMixin", "BaritoneFreeLookLockMixin"}

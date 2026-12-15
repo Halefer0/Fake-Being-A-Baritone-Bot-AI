@@ -21,16 +21,15 @@ jobs:
           mkdir -p libs
           curl -L --fail --retry 3 -o libs/baritone-api-fabric-1.10.5.jar https://github.com/cabaletta/baritone/releases/download/v1.10.5/baritone-api-fabric-1.10.5.jar
           echo "2ec4cb8f94d0655864090d38b7009aa014c294aa3c09e20069842be0054acc07  libs/baritone-api-fabric-1.10.5.jar" | sha256sum --check
-          curl -L --fail --retry 3 -o libs/shouldersurfing-api.jar https://cdn.modrinth.com/data/kepjj2sy/versions/EkY61yzc/ShoulderSurfing-Fabric-1.20.1-5.3.1-api.jar
-          jar tf libs/shouldersurfing-api.jar | grep -qx 'com/github/exopandora/shouldersurfing/api/client/ShoulderSurfing.class'
+
       - name: Inspect Baritone and Shoulder Surfing APIs
         run: |
           echo "=== API artifact ==="
           jar tf libs/baritone-api-fabric-1.10.5.jar | grep -E 'baritone/api/BaritoneAPI.class|baritone/api/pathing/goals/GoalXZ.class|fabric.mod.json' | head -30
           echo "=== Baritone API Fabric mod metadata ==="
           unzip -p libs/baritone-api-fabric-1.10.5.jar fabric.mod.json
-          echo "=== Shoulder Surfing API classes ==="
-          jar tf libs/shouldersurfing-api.jar | grep 'com/github/exopandora/shouldersurfing/api/client/' | head -20
+          echo "=== Compile-only Shoulder Surfing API signatures ==="
+          grep -R 'isShoulderSurfing\|getYRot' src/apiStubs/java
       - name: Build
         run: gradle build
       - name: Verify embedded Baritone mod

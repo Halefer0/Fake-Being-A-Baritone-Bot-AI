@@ -41,13 +41,17 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(FakeBaritoneClient::tick);
     }
 
-    private static void tick(MinecraftClient client) {
-        boolean inShoulderPerspective;
+    /** True while Shoulder Surfing perspective is active. Used by the input lock mixin. */
+    public static boolean shouldLockVanillaMovement() {
         try {
-            inShoulderPerspective = ShoulderSurfing.getInstance().isShoulderSurfing();
+            return ShoulderSurfing.getInstance().isShoulderSurfing();
         } catch (Throwable unavailable) {
-            inShoulderPerspective = false;
+            return false;
         }
+    }
+
+    private static void tick(MinecraftClient client) {
+        boolean inShoulderPerspective = shouldLockVanillaMovement();
 
         if (inShoulderPerspective != shoulderModeActive) {
             shoulderModeActive = inShoulderPerspective;

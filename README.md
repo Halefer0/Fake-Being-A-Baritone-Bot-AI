@@ -7,12 +7,11 @@ Fabric client mod for Minecraft Java 1.20.1. Baritone Fabric 1.10.5 and Shoulder
 Baritone is the only movement and pathfinding controller while Shoulder Surfing perspective is active.
 
 - A dedicated KeyboardInput mixin suppresses physical vanilla movement input while the mode is active: forward, back, left, right, jump and sneak.
-- The mixin does not target Baritone's PlayerMovementInput. Baritone's own input override handler replaces vanilla keyboard input while it owns a path, so its generated movement remains enabled.
+- Baritone replaces the player's normal input with its own `baritone.utils.PlayerMovementInput` while it owns movement.
+- Shoulder Surfing's `InputHandler.updateMovementInput` normally rotates the active input vector relative to its camera and can also update player rotation. The compatibility mixin detects Baritone's input class and cancels that transformation, preserving Baritone's path executor commands.
 - WASD is still read from physical key bindings by the steering controller to determine the requested world-space destination.
-- Shoulder Surfing is used only to read perspective/camera orientation. It does not own or rewrite movement input.
-- Baritone's path executor handles movement, body rotation, obstacle avoidance, jumping, parkour and route correction.
+- Shoulder Surfing remains responsible for camera and perspective; Baritone handles path execution, movement, obstacle avoidance, jumping and parkour.
 - Releasing all movement keys releases this mod's custom-goal control; vanilla movement remains locked until Shoulder Surfing perspective is turned off.
-- The lock is applied directly during the vanilla input tick, preventing physical movement during the handoff to Baritone.
 
 ## Requirements
 
@@ -22,4 +21,4 @@ Baritone is the only movement and pathfinding controller while Shoulder Surfing 
 
 ## Build
 
-GitHub Actions resolves the official Fabric build of Shoulder Surfing from Modrinth Maven, nests it in the output JAR, and embeds Baritone Fabric 1.10.5. It verifies that the vanilla-input lock mixin is present and that no Shoulder Surfing movement-input mixin is included.
+GitHub Actions resolves the official Fabric build of Shoulder Surfing from Modrinth Maven, nests it in the output JAR, and embeds Baritone Fabric 1.10.5. The build verifies both the vanilla-input lock and the Baritone/Shoulder Surfing input-compatibility mixin.

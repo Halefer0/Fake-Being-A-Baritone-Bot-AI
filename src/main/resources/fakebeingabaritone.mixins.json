@@ -5,8 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "client": [
     "KeyboardInputLockMixin",
-    "ShoulderSurfingBaritoneInputMixin",
-    "ShoulderSurfingRotationMixin"
+    "ShoulderSurfingBaritoneInputMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

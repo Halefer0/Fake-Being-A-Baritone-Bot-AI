@@ -10,7 +10,8 @@
   "entrypoints": { "client": ["dev.halefer.fakebaritone.FakeBaritoneClient"] },
   "mixins": ["fakebeingabaritone.mixins.json"],
   "jars": [
-    { "file": "META-INF/jars/baritone-api-fabric-1.10.5.jar" }
+    { "file": "META-INF/jars/baritone-api-fabric-1.10.5.jar" },
+    { "file": "META-INF/jars/shouldersurfing-fabric-1.20.1-5.3.1.jar" }
   ],
   "depends": {
     "fabricloader": ">=0.15.0",

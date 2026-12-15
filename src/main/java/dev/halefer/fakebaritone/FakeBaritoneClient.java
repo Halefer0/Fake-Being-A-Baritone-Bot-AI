@@ -13,11 +13,11 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
 
 public final class FakeBaritoneClient implements ClientModInitializer {
     private static boolean shoulderModeActive;
     private static boolean wasDriving;
+    private static boolean hasDirectionAnchor;
     private static int ticksSincePlan;
     private static int lastInputMask;
     private static BlockPos lastGoal;
@@ -25,12 +25,14 @@ public final class FakeBaritoneClient implements ClientModInitializer {
     private static double steeringYaw;
     private static double lastDirectionX;
     private static double lastDirectionZ;
+    private static double directionAnchorX;
+    private static double directionAnchorZ;
     private static Boolean originalAllowSprint;
     private static Boolean originalAllowParkour;
     private static Boolean originalFreeLook;
     private static Boolean originalBlockFreeLook;
 
-    private static final double GOAL_DISTANCE = 28.0;
+    private static final double GOAL_DISTANCE = 32.0;
     private static final double GOAL_REFRESH_DISTANCE = 8.0;
     private static final double DIRECTION_DOT_THRESHOLD = 0.996;
 
@@ -71,7 +73,8 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         boolean right = client.options.rightKey.isPressed();
 
         double forwardInput = (forward ? 1.0 : 0.0) - (back ? 1.0 : 0.0);
-        double strafeInput = (right ? 1.0 : 0.0) - (left ? 1.0 : 0.0);
+        // Vanilla Minecraft's lateral input convention is positive LEFT, negative RIGHT.
+        double strafeInput = (left ? 1.0 : 0.0) - (right ? 1.0 : 0.0);
         if (forwardInput == 0.0 && strafeInput == 0.0) {
             if (wasDriving) releaseControl();
             return;
@@ -80,21 +83,19 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         int inputMask = (forward ? 1 : 0) | (back ? 2 : 0) | (left ? 4 : 0) | (right ? 8 : 0);
         boolean decoupledCamera = ShoulderSurfing.getInstance().isCameraDecoupled();
 
-        // In coupled mode Baritone rotates the player to follow its path, and Shoulder
-        // Surfing consequently rotates the camera too. Reusing that yaw as the input
-        // basis creates a feedback loop: a leftward path turns the camera left, then
-        // the same held LEFT key is reinterpreted relative to the new yaw and the goal
-        // drifts diagonally toward forward. Lock the basis for each held-key combination.
-        // A decoupled camera is independent of Baritone's body rotation, so it can be read live.
+        // In coupled mode, Baritone rotates the body and Shoulder Surfing follows it.
+        // Freeze the input reference until the key combination changes, preventing a
+        // camera/body feedback loop from bending a lateral command toward forward.
+        // In decoupled mode the camera yaw is independent and can safely be sampled live.
         if (!wasDriving || inputMask != lastInputMask || decoupledCamera) {
             steeringYaw = ShoulderSurfing.getInstance().getCamera().getYRot();
         }
 
-        double cameraYaw = Math.toRadians(steeringYaw);
-        double sin = Math.sin(cameraYaw);
-        double cos = Math.cos(cameraYaw);
+        double yaw = Math.toRadians(steeringYaw);
+        double sin = Math.sin(yaw);
+        double cos = Math.cos(yaw);
 
-        // Minecraft yaw 0 faces +Z. Positive strafe is camera-right.
+        // Minecraft yaw 0 faces +Z; at yaw 0 LEFT is +X and RIGHT is -X.
         double directionX = (-sin * forwardInput) + (cos * strafeInput);
         double directionZ = ( cos * forwardInput) + (sin * strafeInput);
         double length = Math.hypot(directionX, directionZ);
@@ -117,8 +118,8 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         if (originalFreeLook == null) originalFreeLook = BaritoneAPI.getSettings().freeLook.value;
         if (originalBlockFreeLook == null) originalBlockFreeLook = BaritoneAPI.getSettings().blockFreeLook.value;
 
-        // Baritone owns body rotation while pathing. Its native look controller can
-        // still aim at blocks/entities for mining, placing and combat, then resume pathing.
+        // Baritone owns body rotation while pathing. Its native look controller still
+        // aims at blocks/entities for mining, placing and combat, then resumes path rotation.
         BaritoneAPI.getSettings().freeLook.value = false;
         BaritoneAPI.getSettings().blockFreeLook.value = false;
         BaritoneAPI.getSettings().allowSprint.value = client.options.sprintKey.isPressed();
@@ -134,26 +135,44 @@ public final class FakeBaritoneClient implements ClientModInitializer {
                 lastGoal = targetPos.toImmutable();
                 ticksSincePlan = 0;
             }
+            hasDirectionAnchor = false;
             lastFollowedEntity = followedEntity;
         } else {
             double dot = wasDriving && lastFollowedEntity == null
                     ? directionX * lastDirectionX + directionZ * lastDirectionZ
                     : -1.0;
-            boolean directionChanged = !wasDriving || lastFollowedEntity != null
-                    || dot < DIRECTION_DOT_THRESHOLD;
+            boolean directionChanged = !wasDriving || !hasDirectionAnchor
+                    || lastFollowedEntity != null || dot < DIRECTION_DOT_THRESHOLD;
 
             double goalDx = lastGoal == null ? Double.POSITIVE_INFINITY : player.getX() - lastGoal.getX();
             double goalDz = lastGoal == null ? Double.POSITIVE_INFINITY : player.getZ() - lastGoal.getZ();
             boolean goalNear = lastGoal == null
                     || goalDx * goalDx + goalDz * goalDz <= GOAL_REFRESH_DISTANCE * GOAL_REFRESH_DISTANCE;
 
-            if (!wasDriving || directionChanged || (goalNear && ticksSincePlan >= 8)) {
-                int goalX = MathHelper.floor(player.getX() + directionX * GOAL_DISTANCE);
-                int goalZ = MathHelper.floor(player.getZ() + directionZ * GOAL_DISTANCE);
-                baritone.getCustomGoalProcess().setGoalAndPath(new GoalXZ(goalX, goalZ));
-                lastGoal = new BlockPos(goalX, player.getBlockY(), goalZ);
+            if (directionChanged) {
+                // A new key direction starts a new fixed world-space line.
+                directionAnchorX = player.getX();
+                directionAnchorZ = player.getZ();
                 lastDirectionX = directionX;
                 lastDirectionZ = directionZ;
+                hasDirectionAnchor = true;
+                ticksSincePlan = 0;
+            }
+
+            if (directionChanged || (goalNear && ticksSincePlan >= 8)) {
+                // Extend the same line using projected progress from its original anchor.
+                // Never derive the next target from the player's sideways pathing error:
+                // doing so accumulates rounding/path deviations into unwanted forward drift.
+                double progress = (player.getX() - directionAnchorX) * directionX
+                        + (player.getZ() - directionAnchorZ) * directionZ;
+                double targetDistance = Math.max(GOAL_DISTANCE, progress + GOAL_DISTANCE);
+                int goalX = (int) Math.round(directionAnchorX + directionX * targetDistance);
+                int goalZ = (int) Math.round(directionAnchorZ + directionZ * targetDistance);
+                BlockPos nextGoal = new BlockPos(goalX, player.getBlockY(), goalZ);
+                if (!nextGoal.equals(lastGoal)) {
+                    baritone.getCustomGoalProcess().setGoalAndPath(new GoalXZ(goalX, goalZ));
+                    lastGoal = nextGoal;
+                }
                 ticksSincePlan = 0;
             }
             lastFollowedEntity = null;
@@ -182,6 +201,7 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         }
 
         wasDriving = false;
+        hasDirectionAnchor = false;
         ticksSincePlan = 0;
         lastInputMask = 0;
         lastGoal = null;
@@ -189,6 +209,8 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         steeringYaw = 0.0;
         lastDirectionX = 0.0;
         lastDirectionZ = 0.0;
+        directionAnchorX = 0.0;
+        directionAnchorZ = 0.0;
         originalAllowSprint = null;
         originalAllowParkour = null;
         originalFreeLook = null;

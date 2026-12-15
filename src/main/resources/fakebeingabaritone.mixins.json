@@ -3,6 +3,9 @@
   "minVersion": "0.8",
   "package": "dev.halefer.fakebaritone.mixin",
   "compatibilityLevel": "JAVA_17",
-  "client": ["KeyboardInputLockMixin"],
+  "client": [
+    "KeyboardInputLockMixin",
+    "ShoulderSurfingBaritoneInputMixin"
+  ],
   "injectors": { "defaultRequire": 1 }
 }

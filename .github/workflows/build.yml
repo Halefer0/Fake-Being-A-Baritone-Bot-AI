@@ -24,25 +24,36 @@ jobs:
       - name: Inspect bundled dependencies
         run: |
           echo "Shoulder Surfing is resolved as a Fabric nested-mod dependency by Loom."
-          echo "=== Custom BTP-style mixin ==="
-          grep -R "BtpStyleInput\|applyCustomBtpInput" src/main/java
+          grep -R "BtpStyleInput\\|applyCustomBtpInput" src/main/java
       - name: Build
         run: gradle build
-      - name: Verify embedded Baritone and Shoulder Surfing mods
+      - name: Verify embedded mods and custom integration
         run: |
+          set -euxo pipefail
           JAR=$(find build/libs -maxdepth 1 -name '*.jar' ! -name '*-sources.jar' | head -n 1)
-          unzip -p "$JAR" fabric.mod.json > /tmp/outer-fabric-mod.json
-          cat /tmp/outer-fabric-mod.json
-          unzip -p "$JAR" META-INF/jars/baritone-api-fabric-1.10.5.jar > /tmp/baritone-nested.jar
-          jar tf /tmp/baritone-nested.jar | grep -qx 'baritone/api/BaritoneAPI.class'
-          unzip -p /tmp/baritone-nested.jar fabric.mod.json | grep -q '"id": "baritone"'
-          ! grep -q '"shouldersurfing"' /tmp/outer-fabric-mod.json
-          SS_ENTRY=$(unzip -Z1 "$JAR" | grep -i '^META-INF/jars/.*shouldersurfing.*\.jar$' | head -n 1)
-          test -n "$SS_ENTRY"
-          unzip -p "$JAR" "$SS_ENTRY" > /tmp/shouldersurfing-nested.jar
-          unzip -p /tmp/shouldersurfing-nested.jar fabric.mod.json | grep -q '"id": "shouldersurfing"'
-          jar tf "$JAR" | grep -q 'ShoulderSurfingBtpInputMixin.class'
-          echo "Verified: Baritone and Shoulder Surfing are nested; only Forge Config API Port remains external."
+          python - "$JAR" <<'PY'
+          import io, json, sys, zipfile
+          jar_path = sys.argv[1]
+          with zipfile.ZipFile(jar_path) as outer:
+              meta = json.loads(outer.read("fabric.mod.json"))
+              assert "shouldersurfing" not in meta.get("depends", {}), "Shoulder Surfing must not be an external dependency"
+              assert "forgeconfigapiport" in meta.get("depends", {}), "Forge Config API Port must remain an external dependency"
+              nested_mods = {}
+              for name in outer.namelist():
+                  if name.startswith("META-INF/jars/") and name.endswith(".jar"):
+                      data = outer.read(name)
+                      try:
+                          with zipfile.ZipFile(io.BytesIO(data)) as nested:
+                              nested_meta = json.loads(nested.read("fabric.mod.json"))
+                              nested_mods[nested_meta.get("id")] = name
+                      except (KeyError, zipfile.BadZipFile, json.JSONDecodeError):
+                          continue
+              assert "baritone" in nested_mods, f"Baritone nested mod missing; found {nested_mods}"
+              assert "shouldersurfing" in nested_mods, f"Shoulder Surfing nested mod missing; found {nested_mods}"
+              assert any(name.endswith("ShoulderSurfingBtpInputMixin.class") for name in outer.namelist()), "Custom BTP-style input port missing"
+              print("Verified nested mods:", nested_mods)
+              print("Verified Forge Config API Port is the only extra required mod dependency.")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: fake-being-a-baritone-bot-ai

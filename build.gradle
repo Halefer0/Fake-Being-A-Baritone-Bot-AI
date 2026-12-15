@@ -8,10 +8,7 @@ group = project.maven_group
 
 base { archivesName = project.archives_base_name }
 
-repositories {
-    mavenCentral()
-    maven { url = 'https://api.modrinth.com/maven' }
-}
+repositories { mavenCentral() }
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -19,13 +16,9 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
-    // Baritone is embedded as a nested Fabric mod.
+    // Compile against the same Fabric JARs that are nested in the final mod.
     modImplementation files('libs/baritone-api-fabric-1.10.5.jar')
-
-    // Embed the Fabric-native Shoulder Surfing runtime in this distributable.
-    // Its custom BTP-style input behavior from the user's supplied Forge JAR
-    // is ported into the mixin shipped by this mod.
-    include(modImplementation("maven.modrinth:kepjj2sy:EkY61yzc"))
+    modImplementation files('libs/shouldersurfing-fabric-1.20.1-5.3.1.jar')
 }
 
 processResources {
@@ -35,6 +28,9 @@ processResources {
 
 tasks.named('jar') {
     from('libs/baritone-api-fabric-1.10.5.jar') {
+        into 'META-INF/jars'
+    }
+    from('libs/shouldersurfing-fabric-1.20.1-5.3.1.jar') {
         into 'META-INF/jars'
     }
 }

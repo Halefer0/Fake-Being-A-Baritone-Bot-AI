@@ -21,7 +21,7 @@ public final class FakeBaritoneClient implements ClientModInitializer {
     private static boolean wasDriving;
     private static int lastSector = Integer.MIN_VALUE;
     private static int ticksSincePlan;
-    private static float lastYaw;
+    private static float controlYaw;
     private static BlockPos lastGoal;
     private static Boolean originalAllowSprint;
     private static Boolean originalAllowParkour;
@@ -60,8 +60,8 @@ public final class FakeBaritoneClient implements ClientModInitializer {
 
         int sector = sector(x, z);
         float yaw = player.getYaw();
-        boolean directionChanged = sector != lastSector
-                || Math.abs(MathHelper.wrapDegrees(yaw - lastYaw)) >= 12.0F;
+        if (!wasDriving) controlYaw = yaw;
+        boolean directionChanged = sector != lastSector;
         ticksSincePlan++;
 
         var bot = BaritoneAPI.getProvider().getPrimaryBaritone();
@@ -72,11 +72,13 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         BaritoneAPI.getSettings().allowSprint.value = client.options.sprintKey.isPressed();
         BaritoneAPI.getSettings().allowParkour.value = true;
 
-        boolean goalNear = lastGoal == null || player.getBlockPos().getSquaredDistance(lastGoal) <= 25.0;
+        double dx = lastGoal == null ? Double.POSITIVE_INFINITY : player.getX() - lastGoal.getX();
+        double dz = lastGoal == null ? Double.POSITIVE_INFINITY : player.getZ() - lastGoal.getZ();
+        boolean goalNear = lastGoal == null || dx * dx + dz * dz <= 25.0;
         if (!wasDriving || directionChanged || (goalNear && ticksSincePlan >= 8)) {
             // Local WASD direction converted to world yaw; Minecraft yaw 0 faces +Z.
             double relativeAngle = Math.toDegrees(Math.atan2(-x, -z));
-            float targetYaw = yaw + (float) relativeAngle;
+            float targetYaw = controlYaw + (float) relativeAngle;
             Vec3d origin = player.getPos();
             double radians = Math.toRadians(targetYaw);
             int goalX = MathHelper.floor(origin.x - Math.sin(radians) * 24.0);
@@ -86,7 +88,6 @@ public final class FakeBaritoneClient implements ClientModInitializer {
             bot.getCustomGoalProcess().setGoalAndPath(new GoalXZ(goalX, goalZ));
             lastGoal = goal;
             lastSector = sector;
-            lastYaw = yaw;
             ticksSincePlan = 0;
         }
         wasDriving = true;
@@ -122,6 +123,7 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         wasDriving = false;
         lastSector = Integer.MIN_VALUE;
         lastGoal = null;
+        controlYaw = 0.0F;
         ticksSincePlan = 0;
         originalAllowSprint = null;
         originalAllowParkour = null;

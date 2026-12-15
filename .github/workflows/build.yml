@@ -30,9 +30,9 @@ jobs:
           grep -q 'ShoulderSurfingBaritoneInputMixin' src/main/resources/fakebeingabaritone.mixins.json
           grep -q 'ShoulderSurfingRotationGuardMixin' src/main/resources/fakebeingabaritone.mixins.json
           grep -q 'ShoulderSurfingCameraRotationGuardMixin' src/main/resources/fakebeingabaritone.mixins.json
-          grep -q 'freeLook.value = true' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
-          ! grep -q 'freeLook.value = false' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
-          ! grep -q 'blockFreeLook.value = false' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
+          grep -q 'freeLook.value = false' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
+          grep -q 'camera.setYRot(player.getYaw())' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
+          grep -q 'camera.setXRot(player.getPitch())' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
           grep -q 'antiCheatCompatibility.value = false' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
           grep -q 'shouldSuppressShoulderRotation' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
           grep -q 'STEERING_ANCHOR' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
@@ -44,13 +44,13 @@ jobs:
       - name: Verify embedded mods and input compatibility mixins
         run: |
           set -euxo pipefail
-          JAR=$(find build/libs -maxdepth 1 -name 'fake-being-a-baritone-bot-ai-1.2.5.jar' -print -quit)
+          JAR=$(find build/libs -maxdepth 1 -name 'fake-being-a-baritone-bot-ai-1.2.6.jar' -print -quit)
           test -n "$JAR"
           python - "$JAR" <<'PY'
           import io, json, sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as outer:
               meta = json.loads(outer.read("fabric.mod.json"))
-              assert meta["version"] == "1.2.5", meta.get("version")
+              assert meta["version"] == "1.2.6", meta.get("version")
               assert "fakebeingabaritone.mixins.json" in meta["mixins"]
               cfg = json.loads(outer.read("fakebeingabaritone.mixins.json"))
               expected = {"KeyboardInputLockMixin", "ShoulderSurfingBaritoneInputMixin", "ShoulderSurfingRotationGuardMixin", "ShoulderSurfingCameraRotationGuardMixin"}
@@ -69,7 +69,7 @@ jobs:
               assert "baritone" in nested_mods, nested_mods
               assert "shouldersurfing" in nested_mods, nested_mods
               print("Verified nested mods:", nested_mods)
-              print("Verified: locked Baritone freeLook=true, guarded Shoulder Surfing rotation, four compatibility mixins, embedded dependencies")
+              print("Verified: native Baritone body rotation with synchronized Shoulder Surfing camera, four compatibility mixins, embedded dependencies")
           PY
       - uses: actions/upload-artifact@v4
         with:

@@ -37,22 +37,14 @@ public final class FakeBaritoneClient implements ClientModInitializer {
     private static Boolean originalAllowSprint;
     private static Boolean originalAllowParkour;
     private static Boolean originalAntiCheatCompatibility;
+    private static Boolean originalFreeLook;
     private static boolean rotationGuardLogged;
     private static int diagnosticTicks;
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("[FBAI][INIT] Integrated controller loaded. Baritone freeLook is locked TRUE; movement orientation remains independent of camera rotation.");
-        BaritoneAPI.getSettings().freeLook.value = true;
-        ClientTickEvents.START_CLIENT_TICK.register(FakeBaritoneClient::enforceFreeLook);
+        LOGGER.info("[FBAI][INIT] Integrated controller loaded. Baritone body rotation drives the player; Shoulder Surfing camera follows it while movement is active.");
         ClientTickEvents.END_CLIENT_TICK.register(FakeBaritoneClient::tick);
-    }
-
-    private static void enforceFreeLook(MinecraftClient client) {
-        if (!BaritoneAPI.getSettings().freeLook.value) {
-            BaritoneAPI.getSettings().freeLook.value = true;
-            LOGGER.warn("[FBAI][FREELOOK_LOCK] Baritone freeLook was changed to false; forced it back to true.");
-        }
     }
 
     public static boolean shouldLockVanillaMovement() {
@@ -93,7 +85,6 @@ public final class FakeBaritoneClient implements ClientModInitializer {
     }
 
     private static void tick(MinecraftClient client) {
-        enforceFreeLook(client);
         boolean inShoulderPerspective = shouldLockVanillaMovement();
 
         if (inShoulderPerspective != shoulderModeActive) {
@@ -161,10 +152,12 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         if (originalAllowSprint == null) originalAllowSprint = BaritoneAPI.getSettings().allowSprint.value;
         if (originalAllowParkour == null) originalAllowParkour = BaritoneAPI.getSettings().allowParkour.value;
         if (originalAntiCheatCompatibility == null) originalAntiCheatCompatibility = BaritoneAPI.getSettings().antiCheatCompatibility.value;
+        if (originalFreeLook == null) originalFreeLook = BaritoneAPI.getSettings().freeLook.value;
 
-        // freeLook is intentionally locked TRUE; preserve the user's blockFreeLook preference.
-        // antiCheatCompatibility silently writes player rotations even in freeLook
-        // mode, so disable it only while this client-side integration is driving.
+        // Let Baritone perform its native body rotation. The camera is synchronized
+        // to that resulting rotation below, so movement and view face the same way.
+        BaritoneAPI.getSettings().freeLook.value = false;
+        // Prevent antiCheatCompatibility from replacing Baritone's local rotation.
         BaritoneAPI.getSettings().antiCheatCompatibility.value = false;
         BaritoneAPI.getSettings().allowSprint.value = client.options.sprintKey.isPressed();
         BaritoneAPI.getSettings().allowParkour.value = true;
@@ -229,6 +222,16 @@ public final class FakeBaritoneClient implements ClientModInitializer {
             lastFollowedEntity = null;
         }
 
+        // Shoulder Surfing keeps a separate camera object. Follow Baritone's actual
+        // player rotation every tick instead of allowing a backward-facing camera.
+        try {
+            var camera = ShoulderSurfing.getInstance().getCamera();
+            camera.setYRot(player.getYaw());
+            camera.setXRot(player.getPitch());
+        } catch (Throwable cameraFailure) {
+            LOGGER.error("[FBAI][CAMERA_SYNC_FAILED] Could not synchronize Shoulder Surfing camera to Baritone body rotation.", cameraFailure);
+        }
+
         diagnosticTicks++;
         if (diagnosticTicks >= 100) {
             diagnosticTicks = 0;
@@ -258,6 +261,7 @@ public final class FakeBaritoneClient implements ClientModInitializer {
             if (originalAllowSprint != null) BaritoneAPI.getSettings().allowSprint.value = originalAllowSprint;
             if (originalAllowParkour != null) BaritoneAPI.getSettings().allowParkour.value = originalAllowParkour;
             if (originalAntiCheatCompatibility != null) BaritoneAPI.getSettings().antiCheatCompatibility.value = originalAntiCheatCompatibility;
+            if (originalFreeLook != null) BaritoneAPI.getSettings().freeLook.value = originalFreeLook;
         } catch (Throwable failure) {
             LOGGER.error("[FBAI][SETTING_RESTORE_FAILED] reason={}", reason, failure);
         }
@@ -277,6 +281,7 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         originalAllowSprint = null;
         originalAllowParkour = null;
         originalAntiCheatCompatibility = null;
+        originalFreeLook = null;
         rotationGuardLogged = false;
         diagnosticTicks = 0;
     }

@@ -15,13 +15,21 @@ dependencies {
     mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-    // Downloaded by CI from the official Baritone 1.20.1 Fabric release.
+
+    // Compile against the official Baritone API; the complete standalone Fabric mod
+    // is embedded as a nested mod in the final distributable JAR.
     modImplementation files('libs/baritone-api-fabric-1.10.5.jar')
 }
 
 processResources {
     inputs.property 'version', project.version
     filesMatching('fabric.mod.json') { expand 'version': project.version }
+}
+
+tasks.named('jar') {
+    from('libs/baritone-standalone-fabric-1.10.5.jar') {
+        into 'META-INF/jars'
+    }
 }
 
 tasks.withType(JavaCompile).configureEach { it.options.release = 17 }

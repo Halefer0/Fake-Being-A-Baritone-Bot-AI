@@ -8,8 +8,8 @@ Baritone owns path execution, obstacle avoidance, jumping, parkour and body rota
 
 - The integration reads WASD and converts the requested direction into a world-space Baritone goal.
 - In coupled-camera mode, the camera yaw is captured when movement starts or the key direction changes. It is deliberately not recalculated from the rotating player body, preventing a camera/body feedback loop from bending the requested path.
-- Baritone's native `freeLook=false` setting is enabled only while this integration is driving. In Baritone 1.10.5, this disables free-look movement and permits Baritone's own client-side rotation controller to apply rotations. The original setting is restored when control is released.
-- No custom code writes player yaw or pitch. The old Shoulder Surfing rotation interception mixin has been removed.
+- The user's Baritone `freeLook` and `blockFreeLook` settings are never overwritten. `antiCheatCompatibility` is temporarily disabled only while driving because Baritone documents that it can silently change player rotations even in free-look mode; its original value is restored on release.
+- Shoulder Surfing has independent camera-to-player rotation code. Two narrow compatibility mixins suppress only its coupled-camera yaw/pitch writes and its decoupled `turnPlayerWithCamera` helper while Baritone movement is active. Shoulder Surfing resumes its normal behavior immediately after control is released. The mod does not implement a replacement rotation controller.
 - A compatibility mixin prevents Shoulder Surfing from transforming Baritone's already-calculated movement vector a second time.
 - A keyboard-input mixin suppresses physical vanilla movement while Shoulder Surfing perspective is active, preventing WASD from competing with Baritone.
 - Holding forward while aiming at a living entity follows it; otherwise movement keys define a fixed world-space travel direction.
@@ -22,7 +22,8 @@ The mod writes tagged diagnostics to the Minecraft log:
 - `[FBAI][MODE]`: Shoulder Surfing mode transitions.
 - `[FBAI][STEERING_ANCHOR]`: captured camera yaw, body yaw and camera coupling state.
 - `[FBAI][GOAL_DIRECTION]` / `[FBAI][GOAL_ENTITY]`: goals sent to Baritone and whether Baritone reports pathing.
-- `[FBAI][HEARTBEAT]`: periodic player position, body yaw, steering yaw, active goal, pathing state, input class and freeLook state.
+- `[FBAI][ROTATION_GUARD]`: confirms Shoulder Surfing's camera-to-player rotation was suppressed while driving.
+- `[FBAI][HEARTBEAT]`: periodic player position, body yaw, steering yaw, active goal, pathing state, input class, freeLook and antiCheatCompatibility states.
 - `[FBAI][RELEASE]` and `[FBAI][...FAILED]`: control release and failures restoring control/settings.
 
 When reporting a problem, attach `latest.log` and search for the `[FBAI]` tags.

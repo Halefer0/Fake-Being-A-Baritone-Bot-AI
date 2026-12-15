@@ -21,14 +21,16 @@ jobs:
           mkdir -p libs
           curl -L --fail --retry 3 -o libs/baritone-api-fabric-1.10.5.jar https://github.com/cabaletta/baritone/releases/download/v1.10.5/baritone-api-fabric-1.10.5.jar
           echo "2ec4cb8f94d0655864090d38b7009aa014c294aa3c09e20069842be0054acc07  libs/baritone-api-fabric-1.10.5.jar" | sha256sum --check
-      - name: Verify movement integration has no Shoulder Surfing input hooks
+      - name: Verify exclusive movement ownership
         run: |
+          set -euxo pipefail
+          grep -q 'KeyboardInputLockMixin' src/main/resources/fakebeingabaritone.mixins.json
+          grep -q 'fakebeingabaritone.mixins.json' src/main/resources/fabric.mod.json
+          grep -q 'PlayerMovementInput' src/main/java/dev/halefer/fakebaritone/mixin/KeyboardInputLockMixin.java
           ! grep -R "ShoulderSurfingBtpInputMixin\|updateMovementInput" src/main/java
-          ! grep -q '"mixins"' src/main/resources/fabric.mod.json
-          test ! -e src/main/resources/fakebeingabaritone.mixins.json
       - name: Build
         run: gradle build
-      - name: Verify embedded mods and absence of movement mixin
+      - name: Verify embedded mods and input-lock mixin
         run: |
           set -euxo pipefail
           JAR=$(find build/libs -maxdepth 1 -name '*.jar' ! -name '*-sources.jar' | head -n 1)
@@ -36,8 +38,10 @@ jobs:
           import io, json, sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as outer:
               meta = json.loads(outer.read("fabric.mod.json"))
-              assert "mixins" not in meta
-              assert not any("ShoulderSurfingBtpInputMixin" in n for n in outer.namelist())
+              assert "fakebeingabaritone.mixins.json" in meta["mixins"]
+              cfg = json.loads(outer.read("fakebeingabaritone.mixins.json"))
+              assert "KeyboardInputLockMixin" in cfg["client"]
+              assert any(n.endswith("KeyboardInputLockMixin.class") for n in outer.namelist())
               nested_mods = {}
               for name in outer.namelist():
                   if name.startswith("META-INF/jars/") and name.endswith(".jar"):
@@ -49,7 +53,7 @@ jobs:
               assert "baritone" in nested_mods, nested_mods
               assert "shouldersurfing" in nested_mods, nested_mods
               print("Verified nested mods:", nested_mods)
-              print("Verified: no Shoulder Surfing movement mixin")
+              print("Verified: vanilla KeyboardInput lock is packaged")
           PY
       - uses: actions/upload-artifact@v4
         with:

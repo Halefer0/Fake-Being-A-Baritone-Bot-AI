@@ -8,10 +8,7 @@ group = project.maven_group
 
 base { archivesName = project.archives_base_name }
 
-repositories {
-    mavenCentral()
-    maven { url = 'https://api.modrinth.com/maven' }
-}
+repositories { mavenCentral() }
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -22,9 +19,9 @@ dependencies {
     // Baritone API is compiled from the same official artifact that is nested at build time.
     modImplementation files('libs/baritone-api-fabric-1.10.5.jar')
 
-    // Compile against Shoulder Surfing Reloaded's official Fabric API for 1.20.1.
-    // The actual camera mod remains a required runtime mod, not a Forge JAR.
-    modImplementation "maven.modrinth:kepjj2sy:EkY61yzc"
+    // Compile against the official Fabric API-only artifact. The full camera mod
+    // is installed as a required runtime dependency by Fabric Loader.
+    modImplementation files('libs/shouldersurfing-api.jar')
 }
 
 processResources {

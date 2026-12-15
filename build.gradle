@@ -19,12 +19,10 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
-    // Baritone is embedded as a nested Fabric mod.
+    // Baritone is embedded as a nested Fabric mod and exclusively owns movement.
     modImplementation files('libs/baritone-api-fabric-1.10.5.jar')
 
-    // Embed the Fabric-native Shoulder Surfing runtime in this distributable.
-    // Its custom BTP-style input behavior from the user's supplied Forge JAR
-    // is ported into the mixin shipped by this mod.
+    // Shoulder Surfing is bundled for its camera/perspective features only.
     include(modImplementation("maven.modrinth:kepjj2sy:EkY61yzc"))
 }
 

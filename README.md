@@ -1,24 +1,27 @@
 # Fake Being a Baritone Bot AI
 
-Fabric client mod for Minecraft Java 1.20.1. Baritone Fabric and Shoulder Surfing Reloaded Fabric are bundled inside the distributable. Forge Config API Port remains an external requirement.
+Fabric client mod for Minecraft Java 1.20.1. Baritone Fabric 1.10.5 and Shoulder Surfing Reloaded Fabric are bundled inside the distributable. Forge Config API Port remains an external requirement.
 
-## Controls and behavior
-- Entering Shoulder Surfing's shoulder-surfing perspective activates Baritone steering; leaving it disables steering.
-- WASD maps to eight directions relative to the Shoulder Surfing camera.
-- Lateral input follows Minecraft's native sign convention: LEFT is positive sideways input and RIGHT is negative.
-- In coupled-camera mode, the direction basis is held stable for the current key combination so Baritone's body rotation cannot feed back into the camera-relative input.
-- When the camera is decoupled, its live yaw is used because Baritone's body rotation does not rotate that camera.
-- Steering goals are extended along a fixed world-space line using projected progress from the original direction anchor. Small path deviations and block-coordinate rounding therefore do not accumulate into a different direction.
-- The bundled BTP-style input mixin is retained: in coupled mode, and when not looking-following a crosshair target, it normalizes Shoulder Surfing movement input to forward while Baritone handles the path.
-- Baritone controls body rotation to follow its path. Its native look controller remains enabled for mining, placing and combat, and returns to path rotation afterward.
+## Architecture
+
+**Baritone is the only movement and pathfinding controller.** Shoulder Surfing is included only for its camera, perspective, and look-rotation features.
+
+- No Shoulder Surfing movement-input mixin is installed.
+- No code rewrites, normalizes, or redirects Shoulder Surfing's WASD movement input.
+- While Shoulder Surfing perspective is active, this mod reads the player's requested direction and camera yaw, then submits a world-space destination to Baritone's custom-goal process.
+- Baritone's own path executor handles movement, body rotation, obstacle avoidance, jumping, parkour, and route correction.
+- Camera coupling cannot feed back into a second movement conversion layer because that layer has been removed.
+- In coupled-camera mode, the direction basis remains stable for the current key combination; in decoupled mode, the camera yaw is sampled live.
 - Looking at a living entity while moving forward makes Baritone follow it using a normal Baritone path.
-- Sprint follows the sprint key; parkour remains enabled while steering.
-- Releasing all movement keys releases this mod's custom-goal control without cancelling ordinary Baritone commands.
+- Sprint follows the sprint key; parkour is enabled while steering.
+- Releasing all movement keys releases this mod's custom-goal control without cancelling unrelated Baritone commands.
 
 ## Requirements
+
 - Minecraft Java 1.20.1
 - Fabric Loader and Fabric API
 - Forge Config API Port for Fabric 1.20.1
 
 ## Build
-GitHub Actions resolves the official Fabric build of Shoulder Surfing from Modrinth Maven, nests it in the output JAR, and embeds Baritone Fabric 1.10.5.
+
+GitHub Actions resolves the official Fabric build of Shoulder Surfing from Modrinth Maven, nests it in the output JAR, and embeds Baritone Fabric 1.10.5. The output does not contain a Shoulder Surfing input mixin.

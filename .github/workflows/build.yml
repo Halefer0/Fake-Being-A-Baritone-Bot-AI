@@ -30,6 +30,9 @@ jobs:
           grep -q 'ShoulderSurfingBaritoneInputMixin' src/main/resources/fakebeingabaritone.mixins.json
           grep -q 'ShoulderSurfingRotationGuardMixin' src/main/resources/fakebeingabaritone.mixins.json
           grep -q 'ShoulderSurfingCameraRotationGuardMixin' src/main/resources/fakebeingabaritone.mixins.json
+          grep -q 'BaritoneFreeLookLockMixin' src/main/resources/fakebeingabaritone.mixins.json
+          grep -q 'freeLook.value = true' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
+          grep -q 'freeLook.value = true' src/main/java/dev/halefer/fakebaritone/mixin/BaritoneFreeLookLockMixin.java
           ! grep -q 'freeLook.value = false' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
           ! grep -q 'blockFreeLook.value = false' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
           grep -q 'antiCheatCompatibility.value = false' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
@@ -50,7 +53,7 @@ jobs:
               meta = json.loads(outer.read("fabric.mod.json"))
               assert "fakebeingabaritone.mixins.json" in meta["mixins"]
               cfg = json.loads(outer.read("fakebeingabaritone.mixins.json"))
-              expected = {"KeyboardInputLockMixin", "ShoulderSurfingBaritoneInputMixin", "ShoulderSurfingRotationGuardMixin", "ShoulderSurfingCameraRotationGuardMixin"}
+              expected = {"KeyboardInputLockMixin", "ShoulderSurfingBaritoneInputMixin", "ShoulderSurfingRotationGuardMixin", "ShoulderSurfingCameraRotationGuardMixin", "BaritoneFreeLookLockMixin"}
               assert set(cfg["client"]) == expected, cfg["client"]
               names = outer.namelist()
               for cls in expected:
@@ -66,7 +69,7 @@ jobs:
               assert "baritone" in nested_mods, nested_mods
               assert "shouldersurfing" in nested_mods, nested_mods
               print("Verified nested mods:", nested_mods)
-              print("Verified: preserved Baritone freeLook, guarded Shoulder Surfing rotation, four compatibility mixins, embedded dependencies")
+              print("Verified: locked Baritone freeLook=true, guarded Shoulder Surfing rotation, five compatibility mixins, embedded dependencies")
           PY
       - uses: actions/upload-artifact@v4
         with:

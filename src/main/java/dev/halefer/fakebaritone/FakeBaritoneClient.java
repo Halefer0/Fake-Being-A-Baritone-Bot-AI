@@ -93,6 +93,7 @@ public final class FakeBaritoneClient implements ClientModInitializer {
     }
 
     private static void tick(MinecraftClient client) {
+        enforceFreeLook(client);
         boolean inShoulderPerspective = shouldLockVanillaMovement();
 
         if (inShoulderPerspective != shoulderModeActive) {
@@ -161,7 +162,7 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         if (originalAllowParkour == null) originalAllowParkour = BaritoneAPI.getSettings().allowParkour.value;
         if (originalAntiCheatCompatibility == null) originalAntiCheatCompatibility = BaritoneAPI.getSettings().antiCheatCompatibility.value;
 
-        // Preserve the user's Baritone freeLook and blockFreeLook preferences.
+        // freeLook is intentionally locked TRUE; preserve the user's blockFreeLook preference.
         // antiCheatCompatibility silently writes player rotations even in freeLook
         // mode, so disable it only while this client-side integration is driving.
         BaritoneAPI.getSettings().antiCheatCompatibility.value = false;

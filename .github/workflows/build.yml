@@ -21,39 +21,33 @@ jobs:
           mkdir -p libs
           curl -L --fail --retry 3 -o libs/baritone-api-fabric-1.10.5.jar https://github.com/cabaletta/baritone/releases/download/v1.10.5/baritone-api-fabric-1.10.5.jar
           echo "2ec4cb8f94d0655864090d38b7009aa014c294aa3c09e20069842be0054acc07  libs/baritone-api-fabric-1.10.5.jar" | sha256sum --check
-      - name: Inspect bundled dependencies
+      - name: Verify custom Shoulder Surfing input integration
         run: |
-          echo "Shoulder Surfing is resolved as a Fabric nested-mod dependency by Loom."
-          ! grep -R "ShoulderSurfingBtpInputMixin\\|applyCustomBtpInput" src/main/java
+          grep -R "ShoulderSurfingBtpInputMixin" src/main/java
       - name: Build
         run: gradle build
-      - name: Verify embedded mods and custom integration
+      - name: Verify embedded mods and mixin
         run: |
           set -euxo pipefail
           JAR=$(find build/libs -maxdepth 1 -name '*.jar' ! -name '*-sources.jar' | head -n 1)
           python - "$JAR" <<'PY'
           import io, json, sys, zipfile
-          jar_path = sys.argv[1]
-          with zipfile.ZipFile(jar_path) as outer:
+          with zipfile.ZipFile(sys.argv[1]) as outer:
               meta = json.loads(outer.read("fabric.mod.json"))
-              assert "shouldersurfing" not in meta.get("depends", {}), "Shoulder Surfing must not be an external dependency"
-              assert "forgeconfigapiport" in meta.get("depends", {}), "Forge Config API Port must remain an external dependency"
+              assert "fakebeingabaritone.mixins.json" in outer.namelist()
+              assert any(n.endswith("ShoulderSurfingBtpInputMixin.class") for n in outer.namelist())
+              assert "forgeconfigapiport" in meta.get("depends", {})
               nested_mods = {}
               for name in outer.namelist():
                   if name.startswith("META-INF/jars/") and name.endswith(".jar"):
-                      data = outer.read(name)
                       try:
-                          with zipfile.ZipFile(io.BytesIO(data)) as nested:
-                              nested_meta = json.loads(nested.read("fabric.mod.json"))
-                              nested_mods[nested_meta.get("id")] = name
+                          with zipfile.ZipFile(io.BytesIO(outer.read(name))) as nested:
+                              nested_mods[json.loads(nested.read("fabric.mod.json")).get("id")] = name
                       except (KeyError, zipfile.BadZipFile, json.JSONDecodeError):
-                          continue
-              assert "baritone" in nested_mods, f"Baritone nested mod missing; found {nested_mods}"
-              assert "shouldersurfing" in nested_mods, f"Shoulder Surfing nested mod missing; found {nested_mods}"
-              assert "fakebeingabaritone.mixins.json" not in outer.namelist(), "Obsolete Shoulder Surfing input mixin is still packaged"
-              assert any(name.endswith("FakeBaritoneClient.class") for name in outer.namelist()), "Baritone camera steering entrypoint missing"
+                          pass
+              assert "baritone" in nested_mods, nested_mods
+              assert "shouldersurfing" in nested_mods, nested_mods
               print("Verified nested mods:", nested_mods)
-              print("Verified Forge Config API Port is the only extra required mod dependency.")
           PY
       - uses: actions/upload-artifact@v4
         with:

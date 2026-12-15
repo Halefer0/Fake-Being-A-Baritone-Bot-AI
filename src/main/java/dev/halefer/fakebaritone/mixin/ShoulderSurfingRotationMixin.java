@@ -41,14 +41,14 @@ public abstract class ShoulderSurfingRotationMixin {
         }
     }
 
-    @Inject(method = "lookAtCrosshairTargetInternal", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "lookAtCrosshairTargetInternal", at = @At("HEAD"), cancellable = true, remap = false)
     private void fakebeingabaritone$keepBaritoneLook(CallbackInfo ci) {
         if (FakeBaritoneClient.isBaritoneInputActive()) {
             ci.cancel();
         }
     }
 
-    @Inject(method = "updatePlayerRotations", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "updatePlayerRotations", at = @At("HEAD"), cancellable = true, remap = false)
     private void fakebeingabaritone$keepBaritoneRotationInterpolation(CallbackInfo ci) {
         if (FakeBaritoneClient.isBaritoneInputActive()) {
             ci.cancel();

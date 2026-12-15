@@ -27,7 +27,7 @@ processResources {
 }
 
 tasks.named('jar') {
-    from('libs/baritone-standalone-fabric-1.10.5.jar') {
+    from('libs/baritone-api-fabric-1.10.5.jar') {
         into 'META-INF/jars'
     }
 }

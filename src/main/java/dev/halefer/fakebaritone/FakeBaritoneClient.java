@@ -20,6 +20,8 @@ public final class FakeBaritoneClient implements ClientModInitializer {
     private static double lastDirectionZ;
     private static Boolean originalAllowSprint;
     private static Boolean originalAllowParkour;
+    private static Boolean originalFreeLook;
+    private static Boolean originalBlockFreeLook;
 
     private static final double GOAL_DISTANCE = 28.0;
     private static final double GOAL_REFRESH_DISTANCE = 8.0;
@@ -77,8 +79,10 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         double cos = Math.cos(cameraYaw);
 
         // Minecraft yaw 0 faces +Z. The right vector is perpendicular to camera forward.
-        double directionX = (-sin * forwardInput) + (cos * strafeInput);
-        double directionZ = ( cos * forwardInput) + (sin * strafeInput);
+        // Shoulder Surfing exposes a mirrored lateral camera basis in this custom BTP setup.
+        // Invert only the strafe component so LEFT produces a left-side world-space goal.
+        double directionX = (-sin * forwardInput) - (cos * strafeInput);
+        double directionZ = ( cos * forwardInput) - (sin * strafeInput);
         double length = Math.hypot(directionX, directionZ);
         if (length < 1.0E-6) return;
         directionX /= length;
@@ -91,6 +95,19 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         if (originalAllowParkour == null) {
             originalAllowParkour = BaritoneAPI.getSettings().allowParkour.value;
         }
+        if (originalFreeLook == null) {
+            originalFreeLook = BaritoneAPI.getSettings().freeLook.value;
+        }
+        if (originalBlockFreeLook == null) {
+            originalBlockFreeLook = BaritoneAPI.getSettings().blockFreeLook.value;
+        }
+
+        // Let Baritone own the player's rotation while following its path. Its native look
+        // behavior temporarily aims at blocks/entities for mining, placing and combat, then
+        // returns to the path rotation. Disabling both free-look settings allows the camera
+        // to follow that player rotation through Shoulder Surfing's camera integration.
+        BaritoneAPI.getSettings().freeLook.value = false;
+        BaritoneAPI.getSettings().blockFreeLook.value = false;
 
         // Sprint follows the user's sprint key; parkour remains enabled for obstacle handling.
         BaritoneAPI.getSettings().allowSprint.value = client.options.sprintKey.isPressed();
@@ -139,6 +156,12 @@ public final class FakeBaritoneClient implements ClientModInitializer {
             if (originalAllowParkour != null) {
                 BaritoneAPI.getSettings().allowParkour.value = originalAllowParkour;
             }
+            if (originalFreeLook != null) {
+                BaritoneAPI.getSettings().freeLook.value = originalFreeLook;
+            }
+            if (originalBlockFreeLook != null) {
+                BaritoneAPI.getSettings().blockFreeLook.value = originalBlockFreeLook;
+            }
         } catch (Throwable ignored) {
             // Settings may be unavailable during shutdown.
         }
@@ -150,5 +173,7 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         lastDirectionZ = 0.0;
         originalAllowSprint = null;
         originalAllowParkour = null;
+        originalFreeLook = null;
+        originalBlockFreeLook = null;
     }
 }

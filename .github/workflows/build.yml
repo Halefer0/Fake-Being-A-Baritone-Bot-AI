@@ -16,12 +16,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.6'
-      - name: Download official Baritone 1.20.1 Fabric API jar
+      - name: Download official Baritone 1.20.1 Fabric artifacts
         run: |
           mkdir -p libs
           curl -L --fail --retry 3 -o libs/baritone-api-fabric-1.10.5.jar https://github.com/cabaletta/baritone/releases/download/v1.10.5/baritone-api-fabric-1.10.5.jar
+          curl -L --fail --retry 3 -o libs/baritone-standalone-fabric-1.10.5.jar https://github.com/cabaletta/baritone/releases/download/v1.10.5/baritone-standalone-fabric-1.10.5.jar
+          echo "b8e8652a4576a7e980882a7c380349ebbb4e79ac0bf9b0e57a4e6259d3c4cf71  libs/baritone-standalone-fabric-1.10.5.jar" | sha256sum --check
+          echo "2ec4cb8f94d0655864090d38b7009aa014c294aa3c09e20069842be0054acc07  libs/baritone-api-fabric-1.10.5.jar" | sha256sum --check
       - name: Build
         run: gradle build
+      - name: Verify embedded Baritone mod
+        run: |
+          JAR=$(find build/libs -maxdepth 1 -name '*.jar' ! -name '*-sources.jar' | head -n 1)
+          unzip -p "$JAR" fabric.mod.json
+          unzip -l "$JAR" | grep 'META-INF/jars/baritone-standalone-fabric-1.10.5.jar'
       - uses: actions/upload-artifact@v4
         with:
           name: fake-being-a-baritone-bot-ai

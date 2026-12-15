@@ -1,22 +1,21 @@
 # Fake Being a Baritone Bot AI
 
-Fabric client mod for Minecraft 1.20.1. It routes manual eight-direction WASD movement through the official Baritone pathfinder.
+Fabric client mod for Minecraft Java 1.20.1. The final distributable embeds the official Baritone Fabric standalone mod as a Fabric nested JAR, so **you install only this one mod JAR** (alongside Fabric Loader and Fabric API).
 
 ## Requirements
 - Minecraft Java 1.20.1
-- Fabric Loader and Fabric API
-- **Baritone Fabric 1.20.1 v1.10.5** installed as a separate mod: https://github.com/cabaletta/baritone/releases/download/v1.10.5/baritone-api-fabric-1.10.5.jar
+- Fabric Loader
+- Fabric API
+
+Baritone Fabric 1.20.1 v1.10.5 is bundled inside the output JAR. Do not install a separate Baritone JAR.
 
 ## Controls
-- Press **B** to enable/disable automatic Baritone movement.
-- While enabled, WASD is translated into one of eight directional goals. A changed direction replaces the previous goal; releasing all movement keys releases this mod's custom-goal process.
-- Baritone parkour is enabled while this mode is controlling movement.
-- Sprint permission follows the player's sprint key.
-- Original Baritone sprint/parkour settings are restored when movement control is released.
-- Baritone's normal `#` commands remain available through the separately installed Baritone mod.
+- Press **B** to enable/disable the manual-movement-to-Baritone mode.
+- WASD directions are translated into Baritone goals.
+- Baritone's normal commands and pathfinding features are supplied by the embedded Baritone mod.
 
 ## Build
-The GitHub Actions workflow downloads the official Baritone 1.20.1 Fabric API jar and builds with Java 17.
+GitHub Actions downloads the official Baritone API artifact for compilation and the official standalone Fabric artifact for embedding. The workflow verifies both SHA-256 checksums and checks that the nested Baritone JAR is present in the final distributable.
 
-## About the supplied Shoulder Surfing JAR
-The uploaded file is the Forge build of Shoulder Surfing Reloaded, a camera mod, not Baritone. The upstream Shoulder Surfing project has a Fabric 1.20.1 source branch. This repository currently implements the Baritone movement layer; it does not yet bundle the Shoulder Surfing camera port.
+## Scope
+The embedded Baritone engine is the upstream Fabric build for Minecraft 1.20/1.20.1. The custom WASD steering layer in this repository is separate code and still requires in-game functional testing; a successful build alone does not prove that all movement interactions behave correctly.

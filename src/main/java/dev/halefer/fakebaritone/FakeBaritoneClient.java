@@ -23,6 +23,10 @@ public final class FakeBaritoneClient implements ClientModInitializer {
     private static Entity lastFollowedEntity;
     private static double lastDirectionX;
     private static double lastDirectionZ;
+    // Snapshot the camera basis when manual steering starts. Baritone rotates the player
+    // while pathing; reading the live camera yaw every tick would feed that rotation back
+    // into the requested direction and turn lateral input into a diagonal goal.
+    private static double steeringYaw;
     private static Boolean originalAllowSprint;
     private static Boolean originalAllowParkour;
     private static Boolean originalFreeLook;
@@ -79,7 +83,10 @@ public final class FakeBaritoneClient implements ClientModInitializer {
             return;
         }
 
-        double cameraYaw = Math.toRadians(ShoulderSurfing.getInstance().getCamera().getYRot());
+        if (!wasDriving) {
+            steeringYaw = ShoulderSurfing.getInstance().getCamera().getYRot();
+        }
+        double cameraYaw = Math.toRadians(steeringYaw);
         double sin = Math.sin(cameraYaw);
         double cos = Math.cos(cameraYaw);
 
@@ -204,6 +211,7 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         lastFollowedEntity = null;
         lastDirectionX = 0.0;
         lastDirectionZ = 0.0;
+        steeringYaw = 0.0;
         originalAllowSprint = null;
         originalAllowParkour = null;
         originalFreeLook = null;

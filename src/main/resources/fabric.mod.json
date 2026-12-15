@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "fakebeingabaritone",
+  "version": "${version}",
+  "name": "Fake Being a Baritone Bot AI",
+  "description": "Routes manual eight-direction movement through Baritone pathfinding.",
+  "authors": ["Halefer0"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.halefer.fakebaritone.FakeBaritoneClient"] },
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "minecraft": "1.20.1",
+    "java": ">=17",
+    "fabric-api": "*",
+    "baritone": ">=1.10.5"
+  }
+}

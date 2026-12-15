@@ -19,8 +19,10 @@ public final class FakeBaritoneClient implements ClientModInitializer {
     private static boolean shoulderModeActive;
     private static boolean wasDriving;
     private static int ticksSincePlan;
+    private static int lastInputMask;
     private static BlockPos lastGoal;
     private static Entity lastFollowedEntity;
+    private static double steeringYaw;
     private static double lastDirectionX;
     private static double lastDirectionZ;
     private static Boolean originalAllowSprint;
@@ -47,9 +49,7 @@ public final class FakeBaritoneClient implements ClientModInitializer {
 
         if (inShoulderPerspective != shoulderModeActive) {
             shoulderModeActive = inShoulderPerspective;
-            if (!shoulderModeActive) {
-                releaseControl();
-            }
+            if (!shoulderModeActive) releaseControl();
             if (client.player != null) {
                 client.player.sendMessage(
                         Text.literal("Shoulder Surfing + Baritone: " + (shoulderModeActive ? "ON" : "OFF")),
@@ -77,9 +77,20 @@ public final class FakeBaritoneClient implements ClientModInitializer {
             return;
         }
 
-        // Read the actual Shoulder Surfing camera rotation every tick. Do not cache it:
-        // the destination must follow the direction the user is currently looking.
-        double cameraYaw = Math.toRadians(ShoulderSurfing.getInstance().getCamera().getYRot());
+        int inputMask = (forward ? 1 : 0) | (back ? 2 : 0) | (left ? 4 : 0) | (right ? 8 : 0);
+        boolean decoupledCamera = ShoulderSurfing.getInstance().isCameraDecoupled();
+
+        // In coupled mode Baritone rotates the player to follow its path, and Shoulder
+        // Surfing consequently rotates the camera too. Reusing that yaw as the input
+        // basis creates a feedback loop: a leftward path turns the camera left, then
+        // the same held LEFT key is reinterpreted relative to the new yaw and the goal
+        // drifts diagonally toward forward. Lock the basis for each held-key combination.
+        // A decoupled camera is independent of Baritone's body rotation, so it can be read live.
+        if (!wasDriving || inputMask != lastInputMask || decoupledCamera) {
+            steeringYaw = ShoulderSurfing.getInstance().getCamera().getYRot();
+        }
+
+        double cameraYaw = Math.toRadians(steeringYaw);
         double sin = Math.sin(cameraYaw);
         double cos = Math.cos(cameraYaw);
 
@@ -101,19 +112,13 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         }
 
         var baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
-        if (originalAllowSprint == null) {
-            originalAllowSprint = BaritoneAPI.getSettings().allowSprint.value;
-        }
-        if (originalAllowParkour == null) {
-            originalAllowParkour = BaritoneAPI.getSettings().allowParkour.value;
-        }
-        if (originalFreeLook == null) {
-            originalFreeLook = BaritoneAPI.getSettings().freeLook.value;
-        }
-        if (originalBlockFreeLook == null) {
-            originalBlockFreeLook = BaritoneAPI.getSettings().blockFreeLook.value;
-        }
+        if (originalAllowSprint == null) originalAllowSprint = BaritoneAPI.getSettings().allowSprint.value;
+        if (originalAllowParkour == null) originalAllowParkour = BaritoneAPI.getSettings().allowParkour.value;
+        if (originalFreeLook == null) originalFreeLook = BaritoneAPI.getSettings().freeLook.value;
+        if (originalBlockFreeLook == null) originalBlockFreeLook = BaritoneAPI.getSettings().blockFreeLook.value;
 
+        // Baritone owns body rotation while pathing. Its native look controller can
+        // still aim at blocks/entities for mining, placing and combat, then resume pathing.
         BaritoneAPI.getSettings().freeLook.value = false;
         BaritoneAPI.getSettings().blockFreeLook.value = false;
         BaritoneAPI.getSettings().allowSprint.value = client.options.sprintKey.isPressed();
@@ -154,6 +159,7 @@ public final class FakeBaritoneClient implements ClientModInitializer {
             lastFollowedEntity = null;
         }
 
+        lastInputMask = inputMask;
         wasDriving = true;
     }
 
@@ -177,8 +183,10 @@ public final class FakeBaritoneClient implements ClientModInitializer {
 
         wasDriving = false;
         ticksSincePlan = 0;
+        lastInputMask = 0;
         lastGoal = null;
         lastFollowedEntity = null;
+        steeringYaw = 0.0;
         lastDirectionX = 0.0;
         lastDirectionZ = 0.0;
         originalAllowSprint = null;

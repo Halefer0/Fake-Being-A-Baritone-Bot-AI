@@ -23,10 +23,6 @@ public final class FakeBaritoneClient implements ClientModInitializer {
     private static Entity lastFollowedEntity;
     private static double lastDirectionX;
     private static double lastDirectionZ;
-    // Snapshot the camera basis when manual steering starts. Baritone rotates the player
-    // while pathing; reading the live camera yaw every tick would feed that rotation back
-    // into the requested direction and turn lateral input into a diagonal goal.
-    private static double steeringYaw;
     private static Boolean originalAllowSprint;
     private static Boolean originalAllowParkour;
     private static Boolean originalFreeLook;
@@ -34,7 +30,7 @@ public final class FakeBaritoneClient implements ClientModInitializer {
 
     private static final double GOAL_DISTANCE = 28.0;
     private static final double GOAL_REFRESH_DISTANCE = 8.0;
-    private static final double DIRECTION_DOT_THRESHOLD = 0.996; // about 5 degrees
+    private static final double DIRECTION_DOT_THRESHOLD = 0.996;
 
     @Override
     public void onInitializeClient() {
@@ -42,7 +38,6 @@ public final class FakeBaritoneClient implements ClientModInitializer {
     }
 
     private static void tick(MinecraftClient client) {
-        // Shoulder Surfing's own perspective state is the sole on/off switch.
         boolean inShoulderPerspective;
         try {
             inShoulderPerspective = ShoulderSurfing.getInstance().isShoulderSurfing();
@@ -75,7 +70,6 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         boolean left = client.options.leftKey.isPressed();
         boolean right = client.options.rightKey.isPressed();
 
-        // Resolve all eight WASD directions in the live Shoulder Surfing camera basis.
         double forwardInput = (forward ? 1.0 : 0.0) - (back ? 1.0 : 0.0);
         double strafeInput = (right ? 1.0 : 0.0) - (left ? 1.0 : 0.0);
         if (forwardInput == 0.0 && strafeInput == 0.0) {
@@ -83,25 +77,20 @@ public final class FakeBaritoneClient implements ClientModInitializer {
             return;
         }
 
-        if (!wasDriving) {
-            steeringYaw = ShoulderSurfing.getInstance().getCamera().getYRot();
-        }
-        double cameraYaw = Math.toRadians(steeringYaw);
+        // Read the actual Shoulder Surfing camera rotation every tick. Do not cache it:
+        // the destination must follow the direction the user is currently looking.
+        double cameraYaw = Math.toRadians(ShoulderSurfing.getInstance().getCamera().getYRot());
         double sin = Math.sin(cameraYaw);
         double cos = Math.cos(cameraYaw);
 
-        // Minecraft yaw 0 faces +Z. The right vector is perpendicular to camera forward.
-        // Shoulder Surfing exposes a mirrored lateral camera basis in this custom BTP setup.
-        // Invert only the strafe component so LEFT produces a left-side world-space goal.
-        double directionX = (-sin * forwardInput) - (cos * strafeInput);
-        double directionZ = ( cos * forwardInput) - (sin * strafeInput);
+        // Minecraft yaw 0 faces +Z. Positive strafe is camera-right.
+        double directionX = (-sin * forwardInput) + (cos * strafeInput);
+        double directionZ = ( cos * forwardInput) + (sin * strafeInput);
         double length = Math.hypot(directionX, directionZ);
         if (length < 1.0E-6) return;
         directionX /= length;
         directionZ /= length;
 
-        // A living entity under the crosshair while moving forward expresses follow intent.
-        // The target is pursued with Baritone's normal path process, not direct movement.
         Entity followedEntity = null;
         if (forwardInput > 0.0 && client.crosshairTarget instanceof EntityHitResult entityHit) {
             Entity candidate = entityHit.getEntity();
@@ -125,14 +114,8 @@ public final class FakeBaritoneClient implements ClientModInitializer {
             originalBlockFreeLook = BaritoneAPI.getSettings().blockFreeLook.value;
         }
 
-        // Let Baritone own the player's rotation while following its path. Its native look
-        // behavior temporarily aims at blocks/entities for mining, placing and combat, then
-        // returns to the path rotation. Disabling both free-look settings allows the camera
-        // to follow that player rotation through Shoulder Surfing's camera integration.
         BaritoneAPI.getSettings().freeLook.value = false;
         BaritoneAPI.getSettings().blockFreeLook.value = false;
-
-        // Sprint follows the user's sprint key; parkour remains enabled for obstacle handling.
         BaritoneAPI.getSettings().allowSprint.value = client.options.sprintKey.isPressed();
         BaritoneAPI.getSettings().allowParkour.value = true;
 
@@ -141,8 +124,6 @@ public final class FakeBaritoneClient implements ClientModInitializer {
             BlockPos targetPos = followedEntity.getBlockPos();
             boolean targetChanged = followedEntity != lastFollowedEntity;
             boolean targetMoved = lastGoal == null || !lastGoal.equals(targetPos);
-            // Refresh frequently so the goal follows the moving entity while preserving
-            // Baritone's standard pathing, obstacle avoidance, mining and parkour.
             if (!wasDriving || targetChanged || targetMoved || ticksSincePlan >= 4) {
                 baritone.getCustomGoalProcess().setGoalAndPath(new GoalNear(targetPos, 2));
                 lastGoal = targetPos.toImmutable();
@@ -164,7 +145,6 @@ public final class FakeBaritoneClient implements ClientModInitializer {
             if (!wasDriving || directionChanged || (goalNear && ticksSincePlan >= 8)) {
                 int goalX = MathHelper.floor(player.getX() + directionX * GOAL_DISTANCE);
                 int goalZ = MathHelper.floor(player.getZ() + directionZ * GOAL_DISTANCE);
-
                 baritone.getCustomGoalProcess().setGoalAndPath(new GoalXZ(goalX, goalZ));
                 lastGoal = new BlockPos(goalX, player.getBlockY(), goalZ);
                 lastDirectionX = directionX;
@@ -180,8 +160,6 @@ public final class FakeBaritoneClient implements ClientModInitializer {
     private static void releaseControl() {
         if (wasDriving) {
             try {
-                // Release only the custom-goal process owned by this steering layer.
-                // Normal Baritone command processes are not cancelled here.
                 BaritoneAPI.getProvider().getPrimaryBaritone().getCustomGoalProcess().onLostControl();
             } catch (Throwable ignored) {
                 // Baritone may be transitioning between worlds.
@@ -189,18 +167,10 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         }
 
         try {
-            if (originalAllowSprint != null) {
-                BaritoneAPI.getSettings().allowSprint.value = originalAllowSprint;
-            }
-            if (originalAllowParkour != null) {
-                BaritoneAPI.getSettings().allowParkour.value = originalAllowParkour;
-            }
-            if (originalFreeLook != null) {
-                BaritoneAPI.getSettings().freeLook.value = originalFreeLook;
-            }
-            if (originalBlockFreeLook != null) {
-                BaritoneAPI.getSettings().blockFreeLook.value = originalBlockFreeLook;
-            }
+            if (originalAllowSprint != null) BaritoneAPI.getSettings().allowSprint.value = originalAllowSprint;
+            if (originalAllowParkour != null) BaritoneAPI.getSettings().allowParkour.value = originalAllowParkour;
+            if (originalFreeLook != null) BaritoneAPI.getSettings().freeLook.value = originalFreeLook;
+            if (originalBlockFreeLook != null) BaritoneAPI.getSettings().blockFreeLook.value = originalBlockFreeLook;
         } catch (Throwable ignored) {
             // Settings may be unavailable during shutdown.
         }
@@ -211,7 +181,6 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         lastFollowedEntity = null;
         lastDirectionX = 0.0;
         lastDirectionZ = 0.0;
-        steeringYaw = 0.0;
         originalAllowSprint = null;
         originalAllowParkour = null;
         originalFreeLook = null;

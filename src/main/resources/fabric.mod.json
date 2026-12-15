@@ -3,11 +3,12 @@
   "id": "fakebeingabaritone",
   "version": "${version}",
   "name": "Fake Being a Baritone Bot AI",
-  "description": "A Fabric client mod that steers Baritone from WASD using the live Shoulder Surfing camera perspective.",
+  "description": "A Fabric client mod bundling Shoulder Surfing Reloaded with the supplied custom BTP-style input behavior and Baritone steering.",
   "authors": ["Halefer0"],
   "license": "MIT",
   "environment": "client",
   "entrypoints": { "client": ["dev.halefer.fakebaritone.FakeBaritoneClient"] },
+  "mixins": ["fakebeingabaritone.mixins.json"],
   "jars": [
     { "file": "META-INF/jars/baritone-api-fabric-1.10.5.jar" }
   ],
@@ -16,7 +17,6 @@
     "minecraft": "1.20.1",
     "java": ">=17",
     "fabric-api": "*",
-    "shouldersurfing": "*",
     "forgeconfigapiport": "*"
   }
 }

@@ -26,9 +26,12 @@ jobs:
           set -euxo pipefail
           grep -q 'KeyboardInputLockMixin' src/main/resources/fakebeingabaritone.mixins.json
           grep -q 'ShoulderSurfingBaritoneInputMixin' src/main/resources/fakebeingabaritone.mixins.json
+          grep -q 'ShoulderSurfingRotationMixin' src/main/resources/fakebeingabaritone.mixins.json
           grep -q 'fakebeingabaritone.mixins.json' src/main/resources/fabric.mod.json
-          grep -q 'baritone.utils.PlayerMovementInput' src/main/java/dev/halefer/fakebaritone/mixin/ShoulderSurfingBaritoneInputMixin.java
+          grep -q 'baritone.utils.PlayerMovementInput' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
           grep -q 'updateMovementInput' src/main/java/dev/halefer/fakebaritone/mixin/ShoulderSurfingBaritoneInputMixin.java
+          grep -q 'setPitch' src/main/java/dev/halefer/fakebaritone/mixin/ShoulderSurfingRotationMixin.java
+          grep -q 'setYaw' src/main/java/dev/halefer/fakebaritone/mixin/ShoulderSurfingRotationMixin.java
           ! grep -R "ShoulderSurfingBtpInputMixin" src/main/java
       - name: Build
         run: gradle build
@@ -42,11 +45,11 @@ jobs:
               meta = json.loads(outer.read("fabric.mod.json"))
               assert "fakebeingabaritone.mixins.json" in meta["mixins"]
               cfg = json.loads(outer.read("fakebeingabaritone.mixins.json"))
-              assert "KeyboardInputLockMixin" in cfg["client"]
-              assert "ShoulderSurfingBaritoneInputMixin" in cfg["client"]
+              expected = {"KeyboardInputLockMixin", "ShoulderSurfingBaritoneInputMixin", "ShoulderSurfingRotationMixin"}
+              assert expected.issubset(set(cfg["client"]))
               names = outer.namelist()
-              assert any(n.endswith("KeyboardInputLockMixin.class") for n in names)
-              assert any(n.endswith("ShoulderSurfingBaritoneInputMixin.class") for n in names)
+              for cls in expected:
+                  assert any(n.endswith(cls + ".class") for n in names), cls
               nested_mods = {}
               for name in names:
                   if name.startswith("META-INF/jars/") and name.endswith(".jar"):
@@ -58,7 +61,7 @@ jobs:
               assert "baritone" in nested_mods, nested_mods
               assert "shouldersurfing" in nested_mods, nested_mods
               print("Verified nested mods:", nested_mods)
-              print("Verified: vanilla input lock and Shoulder Surfing/Baritone compatibility mixins")
+              print("Verified: vanilla input lock plus Shoulder Surfing movement and rotation isolation")
           PY
       - uses: actions/upload-artifact@v4
         with:

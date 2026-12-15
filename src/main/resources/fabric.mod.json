@@ -3,14 +3,13 @@
   "id": "fakebeingabaritone",
   "version": "${version}",
   "name": "Fake Being a Baritone Bot AI",
-  "description": "A Fabric client mod bundling Baritone and Shoulder Surfing Reloaded. Baritone exclusively owns movement and pathfinding; Shoulder Surfing only provides camera perspective and look rotation.",
+  "description": "A Fabric client mod bundling Baritone and Shoulder Surfing Reloaded. Baritone exclusively owns movement and pathfinding; physical vanilla movement is locked while the integrated mode is active.",
   "authors": ["Halefer0"],
   "license": "MIT",
   "environment": "client",
   "entrypoints": { "client": ["dev.halefer.fakebaritone.FakeBaritoneClient"] },
-  "jars": [
-    { "file": "META-INF/jars/baritone-api-fabric-1.10.5.jar" }
-  ],
+  "mixins": ["fakebeingabaritone.mixins.json"],
+  "jars": [{ "file": "META-INF/jars/baritone-api-fabric-1.10.5.jar" }],
   "depends": {
     "fabricloader": ">=0.15.0",
     "minecraft": "1.20.1",

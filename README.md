@@ -11,7 +11,7 @@ Baritone Fabric 1.20.1 v1.10.5 is bundled inside the output JAR. Do not install 
 
 ## Controls
 - Press **B** to enable/disable the manual-movement-to-Baritone mode.
-- WASD directions are translated into Baritone goals.
+- WASD directions are translated into Baritone goals. The directional basis is captured when a movement session begins, avoiding feedback from Baritone's own player rotations; release all movement keys to end the session, then face a new direction to start another.
 - Baritone's normal commands and pathfinding features are supplied by the embedded Baritone mod.
 
 ## Build

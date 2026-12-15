@@ -8,7 +8,10 @@ group = project.maven_group
 
 base { archivesName = project.archives_base_name }
 
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    maven { url = 'https://api.modrinth.com/maven' }
+}
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -16,11 +19,13 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
-    // Baritone API is compiled from the same official artifact that is nested at build time.
+    // Baritone is embedded as a nested Fabric mod.
     modImplementation files('libs/baritone-api-fabric-1.10.5.jar')
 
-    // Shoulder Surfing's tiny public API surface is represented by compile-only
-    // signatures in src/apiStubs; those stubs are not included in the final JAR.
+    // Embed the Fabric-native Shoulder Surfing runtime in this distributable.
+    // Its custom BTP-style input behavior from the user's supplied Forge JAR
+    // is ported into the mixin shipped by this mod.
+    include(modImplementation("maven.modrinth:kepjj2sy:EkY61yzc"))
 }
 
 processResources {
@@ -32,19 +37,6 @@ tasks.named('jar') {
     from('libs/baritone-api-fabric-1.10.5.jar') {
         into 'META-INF/jars'
     }
-}
-
-sourceSets {
-    apiStubs {
-        java.srcDir 'src/apiStubs/java'
-    }
-    main {
-        compileClasspath += sourceSets.apiStubs.output
-    }
-}
-
-tasks.named('compileJava') {
-    dependsOn tasks.named('compileApiStubsJava')
 }
 
 tasks.withType(JavaCompile).configureEach { it.options.release = 17 }

@@ -34,5 +34,18 @@ tasks.named('jar') {
     }
 }
 
+sourceSets {
+    apiStubs {
+        java.srcDir 'src/apiStubs/java'
+    }
+    main {
+        compileClasspath += sourceSets.apiStubs.output
+    }
+}
+
+tasks.named('compileJava') {
+    dependsOn tasks.named('compileApiStubsJava')
+}
+
 tasks.withType(JavaCompile).configureEach { it.options.release = 17 }
 java { withSourcesJar(); sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

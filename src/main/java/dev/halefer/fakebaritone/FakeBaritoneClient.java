@@ -43,7 +43,7 @@ public final class FakeBaritoneClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("[FBAI][INIT] Integrated controller loaded. Baritone body rotation drives the player; Shoulder Surfing camera follows it while movement is active.");
+        LOGGER.info("[FBAI][INIT] Integrated controller loaded. Baritone rotates the actual player body; Shoulder Surfing camera remains independent and is never modified by this integration.");
         ClientTickEvents.END_CLIENT_TICK.register(FakeBaritoneClient::tick);
     }
 
@@ -56,11 +56,10 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         }
     }
 
-
     /**
-     * Shoulder Surfing has its own camera-to-player rotation path, independent
-     * from Baritone's freeLook setting. Suppress that path while this integration
-     * owns movement, including the first input tick before wasDriving is latched.
+     * Block Shoulder Surfing's own camera-to-player rotation while Baritone owns
+     * movement. This leaves Baritone as the only writer of body rotation and
+     * does not read, write, or synchronize the Shoulder Surfing camera.
      */
     public static boolean shouldSuppressShoulderRotation() {
         if (wasDriving) return true;
@@ -80,7 +79,7 @@ public final class FakeBaritoneClient implements ClientModInitializer {
     public static void logRotationGuard(String source) {
         if (!rotationGuardLogged) {
             rotationGuardLogged = true;
-            LOGGER.info("[FBAI][ROTATION_GUARD] Suppressing Shoulder Surfing camera-to-player rotation source={}", source);
+            LOGGER.info("[FBAI][ROTATION_GUARD] Preventing Shoulder Surfing from overwriting Baritone body rotation; camera untouched. source={}", source);
         }
     }
 
@@ -121,9 +120,8 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         int inputMask = (forward ? 1 : 0) | (back ? 2 : 0) | (left ? 4 : 0) | (right ? 8 : 0);
         boolean decoupledCamera = ShoulderSurfing.getInstance().isCameraDecoupled();
 
-        // Capture camera yaw as the command's world-space reference. In coupled mode,
-        // keep it fixed while Baritone turns the body; otherwise body rotation feeds
-        // back into the next goal and bends the requested direction.
+        // Read camera yaw only as the initial steering reference. Never write to
+        // the camera: after capture, Baritone is free to rotate the player's body.
         if (!wasDriving || inputMask != lastInputMask || decoupledCamera) {
             steeringYaw = ShoulderSurfing.getInstance().getCamera().getYRot();
             LOGGER.info("[FBAI][STEERING_ANCHOR] keys={} cameraYaw={} bodyYaw={} decoupled={}",
@@ -154,10 +152,10 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         if (originalAntiCheatCompatibility == null) originalAntiCheatCompatibility = BaritoneAPI.getSettings().antiCheatCompatibility.value;
         if (originalFreeLook == null) originalFreeLook = BaritoneAPI.getSettings().freeLook.value;
 
-        // Let Baritone perform its native body rotation. The camera is synchronized
-        // to that resulting rotation below, so movement and view face the same way.
+        // freeLook=false makes Baritone apply its native rotations to the actual
+        // local player. Shoulder Surfing's camera-to-player path is separately
+        // guarded by mixins, so the independent camera is not moved or rewritten.
         BaritoneAPI.getSettings().freeLook.value = false;
-        // Prevent antiCheatCompatibility from replacing Baritone's local rotation.
         BaritoneAPI.getSettings().antiCheatCompatibility.value = false;
         BaritoneAPI.getSettings().allowSprint.value = client.options.sprintKey.isPressed();
         BaritoneAPI.getSettings().allowParkour.value = true;
@@ -220,16 +218,6 @@ public final class FakeBaritoneClient implements ClientModInitializer {
                 ticksSincePlan = 0;
             }
             lastFollowedEntity = null;
-        }
-
-        // Shoulder Surfing keeps a separate camera object. Follow Baritone's actual
-        // player rotation every tick instead of allowing a backward-facing camera.
-        try {
-            var camera = ShoulderSurfing.getInstance().getCamera();
-            camera.setYRot(player.getYaw());
-            camera.setXRot(player.getPitch());
-        } catch (Throwable cameraFailure) {
-            LOGGER.error("[FBAI][CAMERA_SYNC_FAILED] Could not synchronize Shoulder Surfing camera to Baritone body rotation.", cameraFailure);
         }
 
         diagnosticTicks++;

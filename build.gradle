@@ -19,9 +19,8 @@ dependencies {
     // Baritone API is compiled from the same official artifact that is nested at build time.
     modImplementation files('libs/baritone-api-fabric-1.10.5.jar')
 
-    // Compile against the official Fabric API-only artifact. The full camera mod
-    // is installed as a required runtime dependency by Fabric Loader.
-    modImplementation files('libs/shouldersurfing-api.jar')
+    // Shoulder Surfing's tiny public API surface is represented by compile-only
+    // signatures in src/apiStubs; those stubs are not included in the final JAR.
 }
 
 processResources {

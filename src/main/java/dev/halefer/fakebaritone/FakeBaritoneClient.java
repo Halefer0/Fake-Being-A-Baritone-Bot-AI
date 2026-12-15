@@ -50,6 +50,14 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         }
     }
 
+    /** True while Baritone has replaced vanilla input with its pathing input. */
+    public static boolean isBaritoneInputActive() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        return client.player != null
+                && client.player.input != null
+                && client.player.input.getClass().getName().equals("baritone.utils.PlayerMovementInput");
+    }
+
     private static void tick(MinecraftClient client) {
         boolean inShoulderPerspective = shouldLockVanillaMovement();
 

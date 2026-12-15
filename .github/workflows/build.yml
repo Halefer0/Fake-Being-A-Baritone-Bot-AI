@@ -24,7 +24,7 @@ jobs:
       - name: Inspect bundled dependencies
         run: |
           echo "Shoulder Surfing is resolved as a Fabric nested-mod dependency by Loom."
-          grep -R "BtpStyleInput\\|applyCustomBtpInput" src/main/java
+          ! grep -R "ShoulderSurfingBtpInputMixin\\|applyCustomBtpInput" src/main/java
       - name: Build
         run: gradle build
       - name: Verify embedded mods and custom integration
@@ -50,7 +50,8 @@ jobs:
                           continue
               assert "baritone" in nested_mods, f"Baritone nested mod missing; found {nested_mods}"
               assert "shouldersurfing" in nested_mods, f"Shoulder Surfing nested mod missing; found {nested_mods}"
-              assert any(name.endswith("ShoulderSurfingBtpInputMixin.class") for name in outer.namelist()), "Custom BTP-style input port missing"
+              assert "fakebeingabaritone.mixins.json" not in outer.namelist(), "Obsolete Shoulder Surfing input mixin is still packaged"
+              assert any(name.endswith("FakeBaritoneClient.class") for name in outer.namelist()), "Baritone camera steering entrypoint missing"
               print("Verified nested mods:", nested_mods)
               print("Verified Forge Config API Port is the only extra required mod dependency.")
           PY

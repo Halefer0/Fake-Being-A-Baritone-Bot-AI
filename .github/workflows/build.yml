@@ -33,7 +33,10 @@ jobs:
         run: |
           JAR=$(find build/libs -maxdepth 1 -name '*.jar' ! -name '*-sources.jar' | head -n 1)
           unzip -p "$JAR" fabric.mod.json
-          unzip -l "$JAR" | grep 'META-INF/jars/baritone-api-fabric-1.10.5.jar'
+          unzip -p "$JAR" META-INF/jars/baritone-api-fabric-1.10.5.jar > /tmp/baritone-nested.jar
+          jar tf /tmp/baritone-nested.jar | grep -qx 'baritone/api/BaritoneAPI.class'
+          unzip -p /tmp/baritone-nested.jar fabric.mod.json | grep -q '"id": "baritone"'
+          echo "Verified: Baritone mod metadata and public API are embedded."
       - uses: actions/upload-artifact@v4
         with:
           name: fake-being-a-baritone-bot-ai

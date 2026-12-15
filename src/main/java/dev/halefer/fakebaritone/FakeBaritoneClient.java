@@ -2,11 +2,15 @@ package dev.halefer.fakebaritone;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.pathing.goals.GoalXZ;
+import baritone.api.pathing.goals.GoalNear;
 import com.github.exopandora.shouldersurfing.api.client.ShoulderSurfing;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
@@ -16,6 +20,7 @@ public final class FakeBaritoneClient implements ClientModInitializer {
     private static boolean wasDriving;
     private static int ticksSincePlan;
     private static BlockPos lastGoal;
+    private static Entity lastFollowedEntity;
     private static double lastDirectionX;
     private static double lastDirectionZ;
     private static Boolean originalAllowSprint;
@@ -88,6 +93,17 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         directionX /= length;
         directionZ /= length;
 
+        // A living entity under the crosshair while moving forward expresses follow intent.
+        // The target is pursued with Baritone's normal path process, not direct movement.
+        Entity followedEntity = null;
+        if (forwardInput > 0.0 && client.crosshairTarget instanceof EntityHitResult entityHit) {
+            Entity candidate = entityHit.getEntity();
+            if (candidate instanceof LivingEntity && candidate != player && candidate.isAlive()
+                    && player.squaredDistanceTo(candidate) <= 48.0 * 48.0) {
+                followedEntity = candidate;
+            }
+        }
+
         var baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
         if (originalAllowSprint == null) {
             originalAllowSprint = BaritoneAPI.getSettings().allowSprint.value;
@@ -113,26 +129,42 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         BaritoneAPI.getSettings().allowSprint.value = client.options.sprintKey.isPressed();
         BaritoneAPI.getSettings().allowParkour.value = true;
 
-        double dot = wasDriving
-                ? directionX * lastDirectionX + directionZ * lastDirectionZ
-                : -1.0;
-        boolean directionChanged = !wasDriving || dot < DIRECTION_DOT_THRESHOLD;
         ticksSincePlan++;
+        if (followedEntity != null) {
+            BlockPos targetPos = followedEntity.getBlockPos();
+            boolean targetChanged = followedEntity != lastFollowedEntity;
+            boolean targetMoved = lastGoal == null || !lastGoal.equals(targetPos);
+            // Refresh frequently so the goal follows the moving entity while preserving
+            // Baritone's standard pathing, obstacle avoidance, mining and parkour.
+            if (!wasDriving || targetChanged || targetMoved || ticksSincePlan >= 4) {
+                baritone.getCustomGoalProcess().setGoalAndPath(new GoalNear(targetPos, 2));
+                lastGoal = targetPos.toImmutable();
+                ticksSincePlan = 0;
+            }
+            lastFollowedEntity = followedEntity;
+        } else {
+            double dot = wasDriving && lastFollowedEntity == null
+                    ? directionX * lastDirectionX + directionZ * lastDirectionZ
+                    : -1.0;
+            boolean directionChanged = !wasDriving || lastFollowedEntity != null
+                    || dot < DIRECTION_DOT_THRESHOLD;
 
-        double goalDx = lastGoal == null ? Double.POSITIVE_INFINITY : player.getX() - lastGoal.getX();
-        double goalDz = lastGoal == null ? Double.POSITIVE_INFINITY : player.getZ() - lastGoal.getZ();
-        boolean goalNear = lastGoal == null
-                || goalDx * goalDx + goalDz * goalDz <= GOAL_REFRESH_DISTANCE * GOAL_REFRESH_DISTANCE;
+            double goalDx = lastGoal == null ? Double.POSITIVE_INFINITY : player.getX() - lastGoal.getX();
+            double goalDz = lastGoal == null ? Double.POSITIVE_INFINITY : player.getZ() - lastGoal.getZ();
+            boolean goalNear = lastGoal == null
+                    || goalDx * goalDx + goalDz * goalDz <= GOAL_REFRESH_DISTANCE * GOAL_REFRESH_DISTANCE;
 
-        if (!wasDriving || directionChanged || (goalNear && ticksSincePlan >= 8)) {
-            int goalX = MathHelper.floor(player.getX() + directionX * GOAL_DISTANCE);
-            int goalZ = MathHelper.floor(player.getZ() + directionZ * GOAL_DISTANCE);
+            if (!wasDriving || directionChanged || (goalNear && ticksSincePlan >= 8)) {
+                int goalX = MathHelper.floor(player.getX() + directionX * GOAL_DISTANCE);
+                int goalZ = MathHelper.floor(player.getZ() + directionZ * GOAL_DISTANCE);
 
-            baritone.getCustomGoalProcess().setGoalAndPath(new GoalXZ(goalX, goalZ));
-            lastGoal = new BlockPos(goalX, player.getBlockY(), goalZ);
-            lastDirectionX = directionX;
-            lastDirectionZ = directionZ;
-            ticksSincePlan = 0;
+                baritone.getCustomGoalProcess().setGoalAndPath(new GoalXZ(goalX, goalZ));
+                lastGoal = new BlockPos(goalX, player.getBlockY(), goalZ);
+                lastDirectionX = directionX;
+                lastDirectionZ = directionZ;
+                ticksSincePlan = 0;
+            }
+            lastFollowedEntity = null;
         }
 
         wasDriving = true;
@@ -169,6 +201,7 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         wasDriving = false;
         ticksSincePlan = 0;
         lastGoal = null;
+        lastFollowedEntity = null;
         lastDirectionX = 0.0;
         lastDirectionZ = 0.0;
         originalAllowSprint = null;

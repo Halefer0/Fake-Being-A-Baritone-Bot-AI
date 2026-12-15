@@ -21,18 +21,19 @@ jobs:
           mkdir -p libs
           curl -L --fail --retry 3 -o libs/baritone-api-fabric-1.10.5.jar https://github.com/cabaletta/baritone/releases/download/v1.10.5/baritone-api-fabric-1.10.5.jar
           echo "2ec4cb8f94d0655864090d38b7009aa014c294aa3c09e20069842be0054acc07  libs/baritone-api-fabric-1.10.5.jar" | sha256sum --check
-      - name: Verify exclusive movement ownership
+      - name: Run headless steering simulation
+        run: gradle simulateSteering
+      - name: Verify native rotation ownership and diagnostics
         run: |
           set -euxo pipefail
           grep -q 'KeyboardInputLockMixin' src/main/resources/fakebeingabaritone.mixins.json
           grep -q 'ShoulderSurfingBaritoneInputMixin' src/main/resources/fakebeingabaritone.mixins.json
-          grep -q 'ShoulderSurfingRotationMixin' src/main/resources/fakebeingabaritone.mixins.json
+          ! grep -q 'ShoulderSurfingRotationMixin' src/main/resources/fakebeingabaritone.mixins.json
+          grep -q 'freeLook.value = false' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
+          grep -q 'STEERING_ANCHOR' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
+          grep -q 'HEARTBEAT' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
           grep -q 'fakebeingabaritone.mixins.json' src/main/resources/fabric.mod.json
-          grep -q 'baritone.utils.PlayerMovementInput' src/main/java/dev/halefer/fakebaritone/FakeBaritoneClient.java
-          grep -q 'updateMovementInput' src/main/java/dev/halefer/fakebaritone/mixin/ShoulderSurfingBaritoneInputMixin.java
-          grep -q 'setPitch' src/main/java/dev/halefer/fakebaritone/mixin/ShoulderSurfingRotationMixin.java
-          grep -q 'setYaw' src/main/java/dev/halefer/fakebaritone/mixin/ShoulderSurfingRotationMixin.java
-          ! grep -R "ShoulderSurfingBtpInputMixin" src/main/java
+          grep -q 'baritone.utils.PlayerMovementInput' src/main/java/dev/halefer/fakebaritone/mixin/ShoulderSurfingBaritoneInputMixin.java
       - name: Build
         run: gradle build
       - name: Verify embedded mods and input compatibility mixins
@@ -45,11 +46,12 @@ jobs:
               meta = json.loads(outer.read("fabric.mod.json"))
               assert "fakebeingabaritone.mixins.json" in meta["mixins"]
               cfg = json.loads(outer.read("fakebeingabaritone.mixins.json"))
-              expected = {"KeyboardInputLockMixin", "ShoulderSurfingBaritoneInputMixin", "ShoulderSurfingRotationMixin"}
-              assert expected.issubset(set(cfg["client"]))
+              expected = {"KeyboardInputLockMixin", "ShoulderSurfingBaritoneInputMixin"}
+              assert set(cfg["client"]) == expected, cfg["client"]
               names = outer.namelist()
               for cls in expected:
                   assert any(n.endswith(cls + ".class") for n in names), cls
+              assert not any(n.endswith("ShoulderSurfingRotationMixin.class") for n in names)
               nested_mods = {}
               for name in names:
                   if name.startswith("META-INF/jars/") and name.endswith(".jar"):
@@ -61,7 +63,7 @@ jobs:
               assert "baritone" in nested_mods, nested_mods
               assert "shouldersurfing" in nested_mods, nested_mods
               print("Verified nested mods:", nested_mods)
-              print("Verified: vanilla input lock plus Shoulder Surfing movement and rotation isolation")
+              print("Verified: native Baritone rotation, two compatibility mixins, embedded dependencies")
           PY
       - uses: actions/upload-artifact@v4
         with:

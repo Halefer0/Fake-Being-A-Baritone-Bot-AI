@@ -21,8 +21,6 @@ jobs:
           mkdir -p libs
           curl -L --fail --retry 3 -o libs/baritone-api-fabric-1.10.5.jar https://github.com/cabaletta/baritone/releases/download/v1.10.5/baritone-api-fabric-1.10.5.jar
           echo "2ec4cb8f94d0655864090d38b7009aa014c294aa3c09e20069842be0054acc07  libs/baritone-api-fabric-1.10.5.jar" | sha256sum --check
-          curl -L --fail --retry 3 -o libs/shouldersurfing-fabric-1.20.1-5.3.1.jar https://cdn.modrinth.com/data/kepjj2sy/versions/EkY61yzc/ShoulderSurfing-Fabric-1.20.1-5.3.1.jar
-          unzip -p libs/shouldersurfing-fabric-1.20.1-5.3.1.jar fabric.mod.json | grep -Eq '"id"[[:space:]]*:[[:space:]]*"shouldersurfing"'
       - name: Inspect bundled dependencies
         run: |
           echo "Shoulder Surfing is resolved as a Fabric nested-mod dependency by Loom."

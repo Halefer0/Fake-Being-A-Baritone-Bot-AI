@@ -1,19 +1,22 @@
 package dev.halefer.fakebaritone;
 
+import baritone.api.BaritoneAPI;
+import baritone.api.pathing.goals.GoalXZ;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.text.Text;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
 
 public final class FakeBaritoneClient implements ClientModInitializer {
-    private static KeyMapping toggleKey;
+    private static KeyBinding toggleKey;
     private static boolean enabled;
     private static boolean wasDriving;
     private static int lastSector = Integer.MIN_VALUE;
@@ -25,23 +28,28 @@ public final class FakeBaritoneClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        toggleKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.fakebeingabaritone.toggle",
+                InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_B,
                 "key.categories.movement"
         ));
         ClientTickEvents.END_CLIENT_TICK.register(FakeBaritoneClient::tick);
     }
 
-    private static void tick(Minecraft client) {
-        while (toggleKey.consumeClick()) setEnabled(!enabled, client);
-        if (!enabled || client.player == null || client.level == null) return;
+    private static void tick(MinecraftClient client) {
+        while (toggleKey.wasPressed()) setEnabled(!enabled, client);
+        if (!enabled) return;
+        if (client.player == null || client.world == null) {
+            if (wasDriving) releaseControl();
+            return;
+        }
 
-        LocalPlayer player = client.player;
-        boolean forward = client.options.keyUp.isDown();
-        boolean back = client.options.keyDown.isDown();
-        boolean left = client.options.keyLeft.isDown();
-        boolean right = client.options.keyRight.isDown();
+        ClientPlayerEntity player = client.player;
+        boolean forward = client.options.forwardKey.isPressed();
+        boolean back = client.options.backKey.isPressed();
+        boolean left = client.options.leftKey.isPressed();
+        boolean right = client.options.rightKey.isPressed();
         int x = (right ? 1 : 0) - (left ? 1 : 0);
         int z = (back ? 1 : 0) - (forward ? 1 : 0);
 
@@ -51,28 +59,31 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         }
 
         int sector = sector(x, z);
-        float yaw = player.getYRot();
-        boolean directionChanged = sector != lastSector || Math.abs(Mth.wrapDegrees(yaw - lastYaw)) >= 12.0F;
+        float yaw = player.getYaw();
+        boolean directionChanged = sector != lastSector
+                || Math.abs(MathHelper.wrapDegrees(yaw - lastYaw)) >= 12.0F;
         ticksSincePlan++;
 
-        var baritone = baritone.api.BaritoneAPI.getProvider().getPrimaryBaritone();
-        if (originalAllowSprint == null) originalAllowSprint = baritone.api.BaritoneAPI.getSettings().allowSprint.value;
-        if (originalAllowParkour == null) originalAllowParkour = baritone.api.BaritoneAPI.getSettings().allowParkour.value;
+        var bot = BaritoneAPI.getProvider().getPrimaryBaritone();
+        if (originalAllowSprint == null) originalAllowSprint = BaritoneAPI.getSettings().allowSprint.value;
+        if (originalAllowParkour == null) originalAllowParkour = BaritoneAPI.getSettings().allowParkour.value;
 
-        // Respect the player's sprint key instead of Baritone's independent sprint preference.
-        baritone.api.BaritoneAPI.getSettings().allowSprint.value = client.options.keySprint.isDown();
-        baritone.api.BaritoneAPI.getSettings().allowParkour.value = true;
+        // Sprint permission follows the player's actual sprint key.
+        BaritoneAPI.getSettings().allowSprint.value = client.options.sprintKey.isPressed();
+        BaritoneAPI.getSettings().allowParkour.value = true;
 
-        boolean goalNear = lastGoal == null || player.blockPosition().distSqr(lastGoal) <= 25.0;
+        boolean goalNear = lastGoal == null || player.getBlockPos().getSquaredDistance(lastGoal) <= 25.0;
         if (!wasDriving || directionChanged || (goalNear && ticksSincePlan >= 8)) {
-            double relativeAngle = Math.toDegrees(Math.atan2(x, -z));
+            // Local WASD direction converted to world yaw; Minecraft yaw 0 faces +Z.
+            double relativeAngle = Math.toDegrees(Math.atan2(-x, -z));
             float targetYaw = yaw + (float) relativeAngle;
-            Vec3 origin = player.position();
+            Vec3d origin = player.getPos();
             double radians = Math.toRadians(targetYaw);
-            int goalX = Mth.floor(origin.x - Math.sin(radians) * 24.0);
-            int goalZ = Mth.floor(origin.z + Math.cos(radians) * 24.0);
-            BlockPos goal = new BlockPos(goalX, player.blockPosition().getY(), goalZ);
-            baritone.getCustomGoalProcess().setGoalAndPath(new baritone.api.pathing.goals.GoalXZ(goalX, goalZ));
+            int goalX = MathHelper.floor(origin.x - Math.sin(radians) * 24.0);
+            int goalZ = MathHelper.floor(origin.z + Math.cos(radians) * 24.0);
+            BlockPos goal = new BlockPos(goalX, player.getBlockY(), goalZ);
+
+            bot.getCustomGoalProcess().setGoalAndPath(new GoalXZ(goalX, goalZ));
             lastGoal = goal;
             lastSector = sector;
             lastYaw = yaw;
@@ -82,31 +93,30 @@ public final class FakeBaritoneClient implements ClientModInitializer {
     }
 
     private static int sector(int x, int z) {
-        // Eight discrete input directions; the camera yaw is applied separately.
-        if (x == 0) return z < 0 ? 0 : 4;       // forward / back
-        if (z == 0) return x > 0 ? 2 : 6;       // right / left
-        if (z < 0) return x > 0 ? 1 : 7;       // forward diagonals
-        return x > 0 ? 3 : 5;                  // backward diagonals
+        if (x == 0) return z < 0 ? 0 : 4;
+        if (z == 0) return x > 0 ? 2 : 6;
+        if (z < 0) return x > 0 ? 1 : 7;
+        return x > 0 ? 3 : 5;
     }
 
-    private static void setEnabled(boolean value, Minecraft client) {
+    private static void setEnabled(boolean value, MinecraftClient client) {
         enabled = value;
         if (!value) releaseControl();
         if (client.player != null) {
-            client.player.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                    "Fake Baritone: " + (enabled ? "ON" : "OFF")), true);
+            client.player.sendMessage(Text.literal("Fake Baritone: " + (enabled ? "ON" : "OFF")), true);
         }
     }
 
     private static void releaseControl() {
         if (wasDriving) {
             try {
-                var baritone = baritone.api.BaritoneAPI.getProvider().getPrimaryBaritone();
-                baritone.getCustomGoalProcess().onLostControl();
-                baritone.api.BaritoneAPI.getSettings().allowSprint.value = originalAllowSprint == null || originalAllowSprint;
-                baritone.api.BaritoneAPI.getSettings().allowParkour.value = originalAllowParkour != null && originalAllowParkour;
+                var bot = BaritoneAPI.getProvider().getPrimaryBaritone();
+                // Release only our custom-goal process; other Baritone commands remain available.
+                bot.getCustomGoalProcess().onLostControl();
+                BaritoneAPI.getSettings().allowSprint.value = originalAllowSprint == null || originalAllowSprint;
+                BaritoneAPI.getSettings().allowParkour.value = originalAllowParkour != null && originalAllowParkour;
             } catch (Throwable ignored) {
-                // Baritone may have been unloaded during a world transition.
+                // Baritone may be unavailable during a world transition.
             }
         }
         wasDriving = false;

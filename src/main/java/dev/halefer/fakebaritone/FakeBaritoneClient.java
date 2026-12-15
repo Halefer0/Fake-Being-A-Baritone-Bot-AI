@@ -36,13 +36,13 @@ public final class FakeBaritoneClient implements ClientModInitializer {
     private static double directionAnchorZ;
     private static Boolean originalAllowSprint;
     private static Boolean originalAllowParkour;
-    private static Boolean originalFreeLook;
-    private static Boolean originalBlockFreeLook;
+    private static Boolean originalAntiCheatCompatibility;
+    private static boolean rotationGuardLogged;
     private static int diagnosticTicks;
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("[FBAI][INIT] Integrated Baritone controller loaded. Native Baritone rotation will be used (freeLook=false).");
+        LOGGER.info("[FBAI][INIT] Integrated controller loaded. Baritone freeLook is preserved; Shoulder Surfing rotation is guarded while driving.");
         ClientTickEvents.END_CLIENT_TICK.register(FakeBaritoneClient::tick);
     }
 
@@ -52,6 +52,34 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         } catch (Throwable unavailable) {
             LOGGER.error("[FBAI][SHOULDER_CHECK_FAILED] Could not read Shoulder Surfing state.", unavailable);
             return false;
+        }
+    }
+
+
+    /**
+     * Shoulder Surfing has its own camera-to-player rotation path, independent
+     * from Baritone's freeLook setting. Suppress that path while this integration
+     * owns movement, including the first input tick before wasDriving is latched.
+     */
+    public static boolean shouldSuppressShoulderRotation() {
+        if (wasDriving) return true;
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null || client.world == null) return false;
+        try {
+            if (!ShoulderSurfing.getInstance().isShoulderSurfing()) return false;
+        } catch (Throwable unavailable) {
+            return false;
+        }
+        return client.options.forwardKey.isPressed()
+                || client.options.backKey.isPressed()
+                || client.options.leftKey.isPressed()
+                || client.options.rightKey.isPressed();
+    }
+
+    public static void logRotationGuard(String source) {
+        if (!rotationGuardLogged) {
+            rotationGuardLogged = true;
+            LOGGER.info("[FBAI][ROTATION_GUARD] Suppressing Shoulder Surfing camera-to-player rotation source={}", source);
         }
     }
 
@@ -122,13 +150,12 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         var baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
         if (originalAllowSprint == null) originalAllowSprint = BaritoneAPI.getSettings().allowSprint.value;
         if (originalAllowParkour == null) originalAllowParkour = BaritoneAPI.getSettings().allowParkour.value;
-        if (originalFreeLook == null) originalFreeLook = BaritoneAPI.getSettings().freeLook.value;
-        if (originalBlockFreeLook == null) originalBlockFreeLook = BaritoneAPI.getSettings().blockFreeLook.value;
+        if (originalAntiCheatCompatibility == null) originalAntiCheatCompatibility = BaritoneAPI.getSettings().antiCheatCompatibility.value;
 
-        // Native Baritone setting: false means Baritone is allowed to apply the
-        // client-side rotations it needs. No custom body-rotation code is used here.
-        BaritoneAPI.getSettings().freeLook.value = false;
-        BaritoneAPI.getSettings().blockFreeLook.value = false;
+        // Preserve the user's Baritone freeLook and blockFreeLook preferences.
+        // antiCheatCompatibility silently writes player rotations even in freeLook
+        // mode, so disable it only while this client-side integration is driving.
+        BaritoneAPI.getSettings().antiCheatCompatibility.value = false;
         BaritoneAPI.getSettings().allowSprint.value = client.options.sprintKey.isPressed();
         BaritoneAPI.getSettings().allowParkour.value = true;
 
@@ -195,12 +222,13 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         diagnosticTicks++;
         if (diagnosticTicks >= 100) {
             diagnosticTicks = 0;
-            LOGGER.info("[FBAI][HEARTBEAT] player=({}, {}, {}) bodyYaw={} steeringYaw={} goal={} pathing={} inputClass={} freeLook={}",
+            LOGGER.info("[FBAI][HEARTBEAT] player=({}, {}, {}) bodyYaw={} steeringYaw={} goal={} pathing={} inputClass={} freeLook={} antiCheatCompatibility={}",
                     round(player.getX()), round(player.getY()), round(player.getZ()),
                     round(player.getYaw()), round(steeringYaw), lastGoal,
                     baritone.getPathingBehavior().isPathing(),
                     player.input == null ? "null" : player.input.getClass().getName(),
-                    BaritoneAPI.getSettings().freeLook.value);
+                    BaritoneAPI.getSettings().freeLook.value,
+                    BaritoneAPI.getSettings().antiCheatCompatibility.value);
         }
 
         lastInputMask = inputMask;
@@ -219,8 +247,7 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         try {
             if (originalAllowSprint != null) BaritoneAPI.getSettings().allowSprint.value = originalAllowSprint;
             if (originalAllowParkour != null) BaritoneAPI.getSettings().allowParkour.value = originalAllowParkour;
-            if (originalFreeLook != null) BaritoneAPI.getSettings().freeLook.value = originalFreeLook;
-            if (originalBlockFreeLook != null) BaritoneAPI.getSettings().blockFreeLook.value = originalBlockFreeLook;
+            if (originalAntiCheatCompatibility != null) BaritoneAPI.getSettings().antiCheatCompatibility.value = originalAntiCheatCompatibility;
         } catch (Throwable failure) {
             LOGGER.error("[FBAI][SETTING_RESTORE_FAILED] reason={}", reason, failure);
         }
@@ -239,8 +266,8 @@ public final class FakeBaritoneClient implements ClientModInitializer {
         directionAnchorZ = 0.0;
         originalAllowSprint = null;
         originalAllowParkour = null;
-        originalFreeLook = null;
-        originalBlockFreeLook = null;
+        originalAntiCheatCompatibility = null;
+        rotationGuardLogged = false;
         diagnosticTicks = 0;
     }
 

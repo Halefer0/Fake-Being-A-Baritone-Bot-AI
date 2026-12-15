@@ -42,8 +42,17 @@ public final class FakeBaritoneClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("[FBAI][INIT] Integrated controller loaded. Baritone freeLook is preserved; Shoulder Surfing rotation is guarded while driving.");
+        LOGGER.info("[FBAI][INIT] Integrated controller loaded. Baritone freeLook is locked TRUE; movement orientation remains independent of camera rotation.");
+        BaritoneAPI.getSettings().freeLook.value = true;
+        ClientTickEvents.START_CLIENT_TICK.register(FakeBaritoneClient::enforceFreeLook);
         ClientTickEvents.END_CLIENT_TICK.register(FakeBaritoneClient::tick);
+    }
+
+    private static void enforceFreeLook(MinecraftClient client) {
+        if (!BaritoneAPI.getSettings().freeLook.value) {
+            BaritoneAPI.getSettings().freeLook.value = true;
+            LOGGER.warn("[FBAI][FREELOOK_LOCK] Baritone freeLook was changed to false; forced it back to true.");
+        }
     }
 
     public static boolean shouldLockVanillaMovement() {
